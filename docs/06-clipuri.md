@@ -126,9 +126,10 @@ să posteze clipul. Nu există înainte de aprobare și nu se vede la alți oame
 - **Declanșator:** `_decide(clip_id, True)` din `server/clips.py`, în aceeași tranzacție cu aprobarea.
   Funcția `_ensure_share_mission(conn, comment_id, clip_id)` scrie misiunea cu id stabil `share-<comment_id>`,
   config `{clip_id, comment_id, user_id, track_id}`, owner NULL și bonus de grup 0.
-- **Valabilitate:** 7 zile de la aprobare (`SHARE_DAYS`). Lista din aplicație o ascunde după expirare;
-  proprietarul o poate deschide în continuare și vede starea „S-a încheiat”. Respingerea clipului
-  închide misiunea imediat (`ends_at = acum`).
+- **Valabilitate:** 7 zile de la aprobare (`SHARE_DAYS`). Lista din aplicație o ascunde după expirare
+  dacă fanul nu a postat; dacă a postat, rămâne la „făcute” și după cele 7 zile. Proprietarul o poate
+  deschide în continuare și vede starea „S-a încheiat”. Respingerea clipului închide misiunea imediat
+  (`ends_at = acum`).
 - **Puncte:** 40 (`SHARE_POINTS`), constantă ușor de schimbat.
 - **Dovada:** butonul „Am postat” trimite `{confirm: true}`. E pe încredere, ca orice misiune `confirm`,
   și se păstrează cu `unverified: true`; serverul verifică doar că clipul există, e aprobat și e al fanului.

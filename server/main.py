@@ -203,8 +203,13 @@ def list_missions(user_id: str | None = None):
             if m["type"] == "share_clip":  # misiunea de postare e a unui singur om și doar 7 zile
                 if not user_id or _share_user(m) != user_id:
                     continue
+                # expirată nu mai e disponibilă, dar dacă omul a postat deja, rămâne la „făcute”
                 if m["ends_at"] and m["ends_at"] <= now:
-                    continue
+                    done = conn.execute(
+                        "SELECT 1 FROM completions WHERE mission_id = ? AND user_id = ?", (m["id"], user_id)
+                    ).fetchone()
+                    if done is None:
+                        continue
             visible.append(m)
         missions = [public_mission(conn, m, user_id) for m in visible]
     order = {"open": 0, "upcoming": 1, "full": 2, "ended": 3}
