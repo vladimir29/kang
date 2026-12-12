@@ -1,6 +1,7 @@
 import { C } from '@/constants/theme';
 
 import type { Mission } from './api';
+import { DICTS } from './i18n';
 import type { Lang, StringKey } from './i18n';
 
 /** Eticheta de stare a unei misiuni, cu culoarea ei. null = deschisă și nefăcută. */
@@ -19,6 +20,18 @@ export function formatWhen(iso: string, lang: Lang): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+export type TimeLeft = { key: 'shareDaysLeft' | 'shareExpiresToday'; days: number; text: string };
+
+/** Cât mai e valabilă misiunea de postare: „mai ai n zile” sau „expiră azi”; null dacă a expirat. */
+export function timeLeft(endsAt: string | null, lang: Lang): TimeLeft | null {
+  if (!endsAt) return null;
+  const ms = new Date(endsAt).getTime() - Date.now();
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  const days = Math.ceil(ms / 86_400_000);
+  const key = days <= 1 ? 'shareExpiresToday' : 'shareDaysLeft';
+  return { key, days, text: DICTS[lang][key].replace('{n}', String(days)) };
 }
 
 /** Mesajul pentru un cod de refuz al serverului; codurile necunoscute cad pe mesajul general. */
@@ -79,6 +92,8 @@ export function errorKey(code: string): StringKey {
     photo_required: 'err_photo_required',
     photo_not_matching: 'err_photo_not_matching',
     photo_not_allowed: 'err_photo_not_allowed',
+    clip_not_found: 'err_clip_not_found',
+    not_your_clip: 'err_not_your_clip',
   };
   return known[code] ?? 'err_unknown';
 }

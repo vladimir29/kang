@@ -144,14 +144,28 @@ export type CustomTask = {
 
 export type MissionState = 'open' | 'upcoming' | 'ended' | 'full';
 
+/** Secțiunea în care apare misiunea în listă. */
+export type MissionCategory = 'story' | 'city' | 'festival' | 'partner' | 'app';
+
+/** Ce arată tipul în plus: la oraș, câte puncte sunt aprinse; la postarea clipului, clipul și comentariul. */
+export type MissionExtra =
+  | { lit: number; total: number }
+  | {
+      clip_id: string;
+      clip_url: string;
+      comment_text: string;
+      comment_author: string;
+      expires_at: string | null;
+    };
+
 export type Mission = {
   id: string;
   type: string;
+  category: MissionCategory;
   proof: 'qr' | 'location' | 'text' | 'choice' | 'confirm' | 'post' | 'photo' | 'custom' | 'comment' | null;
   /** Misiunea „custom”: întrebarea și variantele (răspunsul corect nu vine niciodată). */
   task?: CustomTask | null;
-  /** Ce arată tipul în plus; la misiunea din oraș, câte puncte sunt aprinse. */
-  extra: { lit: number; total: number } | null;
+  extra: MissionExtra | null;
   title: Record<Lang, string>;
   description: Record<Lang, string>;
   partner_name: string | null;

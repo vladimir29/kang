@@ -1,9 +1,9 @@
 # 12 · Handover: Momentul 2 (comentariu → clip) și misiunea „Poveste din piesă”
 
 > **Stare:** merge de la un capăt la altul; filmarea e oprită din lipsă de credit
-> **Scris la:** 2026-12-12, seara
+> **Scris la:** 2026-12-12, seara; actualizat 2026-12-13 (misiunea de postare a clipului)
 > **Pentru:** agentul sau omul care continuă funcția
-> **Cod:** `server/clips.py`, `server/clips_pages.py`, `server/gemini.py`, `server/omni.py`, `server/demo_comments.json`, `app/src/app/story.tsx`
+> **Cod:** `server/clips.py`, `server/clips_pages.py`, `server/gemini.py`, `server/omni.py`, `server/demo_comments.json`, `server/tools/seed_clips.py`, `app/src/app/story.tsx`, `app/src/app/mission/[id].tsx`
 > **Doc de funcție:** `06-clipuri.md` (jurnalul din §10 are fiecare pas, cu ce a rămas)
 
 ## 1. Ce face funcția, pe scurt
@@ -35,6 +35,7 @@ sau `rejected` (cu `rejected_by`: `filter1`, `filter2`, `human`), sau `review` (
 | Piesa de la demo | `server/static/audio/JoshWoodward-Circles.mp3`, `CREDITS.txt` | „Circles”, Josh Woodward, CC BY 4.0, cu credit afișat |
 | Comentarii pregătite | `server/demo_comments.json`; butonul „Pune comentariile pregătite” | 8 comentarii: 6 trec, 1 cade la filtrul 1, 1 la regizor |
 | Misiunea din aplicație | `clips.py`: tipul `story_comment`, `_award`; `app/src/app/story.tsx` | merge în aplicația de web; pe telefon neîncercat |
+| Misiunea de postare a clipului | `clips.py`: tipul `share_clip`, `_ensure_share_mission`, pagina `/clip/{id}`; `app/src/app/(fan)/missions.tsx`, `app/src/app/mission/[id].tsx` | merge pe bază de probă; seed-ul real de clipuri lipsește |
 
 ### Misiunea „Poveste din piesă”
 
@@ -47,6 +48,21 @@ sau `rejected` (cu `rejected_by`: `filter1`, `filter2`, `human`), sau `review` (
   `app/src/components/server-page.tsx` și `server-page.web.tsx`).
 - `GET /api/tracks/{id}/mine?user_id=` întoarce comentariile contului doar ca pe perete. Textul respins și
   mesajul de sprijin se văd numai cu dovada per comentariu (`X-Comment-Token`), ținută pe telefonul de pe care s-a scris.
+
+### Misiunea de postare a clipului (`share_clip`)
+
+- Se deschide numai când artistul aprobă clipul (`_decide(clip_id, True)`), în aceeași tranzacție.
+  Id stabil `share-<comment_id>`, 40 de puncte (`SHARE_POINTS`), valabilă 7 zile (`SHARE_DAYS`).
+- Dovada e butonul „Am postat” (`{confirm: true}`), pe încredere, cu `unverified: true`. Serverul verifică
+  doar că clipul există, e aprobat și e al fanului; comentariile anonime nu primesc misiune.
+- `GET /api/missions` o arată doar proprietarului și numai cât e valabilă; `GET /api/missions/{id}` îi dă
+  proprietarului și versiunea expirată, cu `state = "ended"`. Respingerea clipului o închide imediat.
+- În listă, secțiunea „Povești din piesă” are un card întunecat cu play, comentariul pe două rânduri și
+  numărătoarea inversă. Ecranul misiunii arată comentariul sursă și clipul la `${serverUrl}/clip/{clip_id}`,
+  într-un WebView de 9:16; pagina are fundal negru, fără derulare, și servește doar clipuri aprobate.
+- `server/tools/seed_clips.py` încarcă un folder de clipuri pregătite (un video + un `.txt` pe subdosar,
+  cu markerul `stadii:`/`stages:`); id-urile sunt deterministe, deci rularea se poate repeta. Formatul
+  complet e în `06-clipuri.md` §4.6.1.
 
 ## 3. Cum se pornește și cum se încearcă
 
@@ -102,6 +118,9 @@ la comentariul lui (`POST /api/admin/comments/{id}/clip` sau butonul de urcare d
    în numele contului. E o limită a aplicației, nu doar a acestei funcții.
 6. **Pagina de comentarii e doar în română**, chiar când aplicația e pe engleză.
 7. **Pe telefon (WebView) neîncercat.** De verificat mai ales redarea piesei și a clipului în ecranul misiunii.
+8. **Seed-ul real de clipuri lipsește.** `server/tools/seed_clips.py` e gata și documentat, dar folderul cu
+   clipurile echipei (video + comentariu + stadii) nu e încă în repo; până atunci misiunile de postare se
+   pot proba doar pe o bază temporară.
 
 ## 6. Ce ar urma, cu „gata când…”
 
@@ -113,6 +132,7 @@ la comentariul lui (`POST /api/admin/comments/{id}/clip` sau butonul de urcare d
 | 4 | Proba pe telefon a misiunii | comentariu trimis din Expo Go, 70 de puncte primite, piesa și clipul se redau |
 | 5 | Refilmare automată, o singură dată, când verificarea găsește anomalii | hotărâre a echipei întâi: costă încă o filmare pe clip greșit |
 | 6 | Repetiția demo-ului cu clipuri aprobate dinainte | peretele are 5 clipuri aprobate, iar live se filmează cel mult un comentariu, cu clip de rezervă |
+| 7 | Conținutul real pentru misiunea de postare | folderul de clipuri e pus, `seed_clips.py` creează clipurile și misiunile, iar un cont de probă le vede în „Povești din piesă” |
 
 Pașii 2 și 3 sunt schimbări mici în `server/clips.py` (`_render`, `_f2_system`). Efectul lor se vede doar la o
 filmare nouă, deci cer credit.

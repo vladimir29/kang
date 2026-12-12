@@ -94,7 +94,7 @@ export function CityScreen() {
       setCity({
         ...city,
         mine: res.proof.point ?? null,
-        lit: res.mission.extra?.lit ?? city.lit,
+        lit: res.mission.extra && 'lit' in res.mission.extra ? res.mission.extra.lit : city.lit,
         my_point: city.my_point ? { ...city.my_point, lit: true } : city.my_point,
       });
       setRefreshKey((k) => k + 1);

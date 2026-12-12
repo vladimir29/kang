@@ -1,13 +1,14 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, Text, TextInput } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { ServerPage } from '@/components/server-page';
 import { BackHeader, Body, Button, Card, Chip, Label, Pill, Row, Screen } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
 import { api, errorCode, type CompletionResult, type Group, type Mission } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
-import { errorKey, formatWhen, missionBadge, platformName } from '@/lib/missions';
+import { errorKey, formatWhen, missionBadge, platformName, timeLeft } from '@/lib/missions';
 import { useSession } from '@/lib/session';
 
 type Load = { mission: Mission | null; error: string | null };
@@ -117,6 +118,9 @@ export default function MissionDetail() {
 
   const post = mission?.task?.post;
   const photo = mission?.proof === 'photo';
+  // Misiunea de postare: clipul aprobat și comentariul din care s-a făcut, plus cât mai e valabilă.
+  const share = mission?.extra && 'clip_id' in mission.extra ? mission.extra : null;
+  const shareLeft = share ? timeLeft(share.expires_at, lang) : null;
 
   return (
     <Screen>
@@ -140,13 +144,36 @@ export default function MissionDetail() {
             ) : null}
           </Card>
 
+          {share ? (
+            <>
+              <Card>
+                <Label>{t('shareYourComment')}</Label>
+                {share.comment_author ? (
+                  <Body style={{ color: C.muted, fontSize: 14 }}>{share.comment_author}</Body>
+                ) : null}
+                <Text selectable style={styles.comment}>
+                  {share.comment_text}
+                </Text>
+              </Card>
+              <Card>
+                <Label>{t('shareYourClip')}</Label>
+                <View style={styles.clipBox}>
+                  <ServerPage url={`${serverUrl}/clip/${share.clip_id}`} />
+                </View>
+                {shareLeft ? (
+                  <Body style={{ color: C.accent2, fontWeight: '700' }}>{shareLeft.text}</Body>
+                ) : null}
+              </Card>
+            </>
+          ) : null}
+
           <Card>
             <Label>{t('howItWorks')}</Label>
             {mission.proof === 'qr' ? <Body>{t('proofQr')}</Body> : null}
             {mission.proof === 'location' ? <Body>{t('proofLocation')}</Body> : null}
             {mission.proof === 'text' ? <Body>{t('proofText')}</Body> : null}
             {mission.proof === 'choice' ? <Body>{t('proofChoice')}</Body> : null}
-            {mission.proof === 'confirm' ? <Body>{t('proofConfirm')}</Body> : null}
+            {mission.proof === 'confirm' ? <Body>{share ? t('shareProofHint') : t('proofConfirm')}</Body> : null}
             {mission.proof === 'post' ? <Body>{t('proofPost')}</Body> : null}
             {mission.proof === 'comment' ? <Body>{t('proofComment')}</Body> : null}
             {photo ? <Body>{t('proofPhoto')}</Body> : null}
@@ -293,7 +320,19 @@ export default function MissionDetail() {
               ) : null}
             </Card>
           ) : null}
-          {!badge && (mission.proof === 'text' || mission.proof === 'choice' || mission.proof === 'confirm') ? (
+          {share && !badge ? (
+            <Card>
+              {!shareLeft ? <Body style={{ color: C.muted }}>{t('shareExpired')}</Body> : null}
+              {sendError ? <Body style={{ color: C.danger }}>{t(sendError as StringKey)}</Body> : null}
+              <Button
+                title={t('sharePosted')}
+                loading={sending}
+                disabled={!shareLeft}
+                onPress={() => void sendProof({ confirm: true })}
+              />
+            </Card>
+          ) : null}
+          {!badge && (mission.proof === 'text' || mission.proof === 'choice' || (mission.proof === 'confirm' && !share)) ? (
             <Card>
               {mission.task?.question ? <Body style={{ fontWeight: '700' }}>{mission.task.question[lang]}</Body> : null}
               {mission.proof === 'text' ? (
@@ -339,6 +378,16 @@ export default function MissionDetail() {
 
 const styles = StyleSheet.create({
   preview: { width: '100%', height: 220, borderRadius: R.sm, backgroundColor: C.bg },
+  // clipul misiunii de postare: 9:16, fără derulare înăuntru
+  clipBox: { height: 400, borderRadius: R.md, overflow: 'hidden', backgroundColor: '#000' },
+  comment: {
+    backgroundColor: C.bg,
+    borderRadius: R.sm,
+    color: C.text,
+    fontSize: 16,
+    lineHeight: 22,
+    padding: S.md,
+  },
   caption: {
     backgroundColor: C.bg,
     borderRadius: R.sm,

@@ -10,6 +10,7 @@ Pornire: vezi run.ps1 (ascultă pe 0.0.0.0:8000, ca telefoanele din aceeași re�
 """
 
 import asyncio
+import json
 import mimetypes
 import uuid
 from contextlib import asynccontextmanager
@@ -26,7 +27,7 @@ from avatar import config_json, new_user_config, normalize_config
 from avatar import router as avatar_router
 from avatar_pages import avatar_scene_page
 from db import connect, init_db, new_friend_code
-from engine import complete_mission, find_mission_by_code, public_mission
+from engine import complete_mission, find_mission_by_code, now_iso, public_mission
 from ai import AI_MODE
 from city import admin_key, ensure_city_mission, hub
 from city import router as city_router
@@ -182,12 +183,30 @@ class ScanIn(BaseModel):
     code: str = Field(min_length=1, max_length=200)
 
 
+def _share_user(mission) -> str | None:
+    """Contul căruia îi aparține o misiune `share_clip`, din config-ul ei."""
+    try:
+        cfg = json.loads(mission["config"] or "{}")
+    except (TypeError, ValueError):
+        return None
+    return cfg.get("user_id") if isinstance(cfg, dict) else None
+
+
 @app.get("/api/missions")
 def list_missions(user_id: str | None = None):
     """Misiunile publicate, cu starea lor pentru omul dat. Cele deschise și nefăcute vin primele."""
+    now = now_iso()
     with connect() as conn:
         rows = conn.execute("SELECT * FROM missions WHERE status = 'published' ORDER BY created_at, rowid").fetchall()
-        missions = [public_mission(conn, m, user_id) for m in rows]
+        visible = []
+        for m in rows:
+            if m["type"] == "share_clip":  # misiunea de postare e a unui singur om și doar 7 zile
+                if not user_id or _share_user(m) != user_id:
+                    continue
+                if m["ends_at"] and m["ends_at"] <= now:
+                    continue
+            visible.append(m)
+        missions = [public_mission(conn, m, user_id) for m in visible]
     order = {"open": 0, "upcoming": 1, "full": 2, "ended": 3}
     missions.sort(key=lambda m: (m["done"], order[m["state"]]))
     return missions
@@ -198,6 +217,10 @@ def get_mission(mission_id: str, user_id: str | None = None):
     with connect() as conn:
         m = conn.execute("SELECT * FROM missions WHERE id = ? AND status = 'published'", (mission_id,)).fetchone()
         if m is None:
+            raise MissionError("mission_not_found", 404)
+        # Misiunea de postare nu se vede de altcineva; proprietarul o poate deschide și după expirare,
+        # ca să vadă starea „s-a încheiat”, nu o eroare.
+        if m["type"] == "share_clip" and (not user_id or _share_user(m) != user_id):
             raise MissionError("mission_not_found", 404)
         return public_mission(conn, m, user_id)
 

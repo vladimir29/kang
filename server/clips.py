@@ -45,7 +45,7 @@ import omni
 from city import Hub
 from city import _require_admin as require_admin
 from city import admin_key
-from clips_pages import artist_page, comment_page, wall_page
+from clips_pages import artist_page, clip_page, comment_page, wall_page
 from db import DATA_DIR, connect
 from engine import complete_mission, log, now_iso
 from mission_types import Context, MissionError, mission_type
@@ -101,6 +101,87 @@ STORY_TEXTS = (
     "and your comment can become a clip on the wall.",
 )
 PASSED = ("queued", "rendering", "rendered", "approved")  # a trecut de ambele filtre
+
+# Misiunea care se deschide doar când artistul aprobă clipul făcut din comentariul unui fan din aplicație:
+# fanul postează clipul, apoi spune că a făcut-o. Dovada e pe încredere, ca la orice misiune „confirm”.
+SHARE_POINTS = 40
+SHARE_DAYS = 7
+SHARE_TEXTS = (
+    "Clipul tău e gata", "Your clip is ready",
+    "Artistul a aprobat clipul făcut din comentariul tău. Postează-l, apoi spune-ne că ai făcut-o.",
+    "The artist approved the clip made from your comment. Post it, then tell us you did.",
+)
+
+
+def _mission_config(mission) -> dict:
+    """`config` unei misiuni, citit tolerant: un JSON stricat nu are voie să pice lista de misiuni."""
+    try:
+        cfg = json.loads(mission["config"] or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def _share_extra(conn, mission) -> dict | None:
+    """Clipul și comentariul care au născut misiunea, ca fanul să le vadă înainte să posteze."""
+    cfg = _mission_config(mission)
+    clip = conn.execute("SELECT id, path, comment_id FROM clips WHERE id = ?",
+                        (str(cfg.get("clip_id", "")),)).fetchone()
+    if clip is None:
+        return None
+    comment = conn.execute("SELECT author, text FROM comments WHERE id = ?", (clip["comment_id"],)).fetchone()
+    return {
+        "clip_id": clip["id"],
+        "clip_url": f"/media/clips/{clip['path']}",
+        "comment_text": comment["text"] if comment else "",
+        "comment_author": comment["author"] if comment else "",
+        "expires_at": mission["ends_at"],
+    }
+
+
+@mission_type("share_clip", proof="confirm", extra=_share_extra)
+def verify_share_clip(mission: dict, proof: dict, ctx: Context) -> dict:
+    """Dovada e doar „am postat”: clipul există, e aprobat și e al omului care răspunde."""
+    cfg = _mission_config(mission)
+    clip = ctx.conn.execute("SELECT id, comment_id, approved FROM clips WHERE id = ?",
+                            (str(cfg.get("clip_id", "")),)).fetchone()
+    if clip is None or clip["approved"] != 1:
+        raise MissionError("clip_not_found", 404)
+    comment = ctx.conn.execute("SELECT user_id FROM comments WHERE id = ?", (clip["comment_id"],)).fetchone()
+    if comment is None or comment["user_id"] != ctx.user["id"]:
+        raise MissionError("not_your_clip", 403)
+    if proof.get("confirm") is not True:
+        raise MissionError("confirm_required", 400)
+    return {"clip_id": clip["id"], "confirmed": True, "unverified": True}
+
+
+def _ensure_share_mission(conn, comment_id: str, clip_id: str) -> str | None:
+    """Creează misiunea de postare pentru un clip aprobat; o reînvie dacă fusese respinsă sau expirată.
+
+    Se cheamă în aceeași tranzacție cu aprobarea, ca misiunea să apară exact când apare și clipul.
+    """
+    comment = conn.execute("SELECT user_id, track_id FROM comments WHERE id = ?", (comment_id,)).fetchone()
+    if comment is None or not comment["user_id"]:  # comentariile anonime nu au cui să dea puncte
+        return None
+    mission_id = f"share-{comment_id}"
+    now = datetime.now(timezone.utc)
+    config = {
+        "clip_id": clip_id,
+        "comment_id": comment_id,
+        "user_id": comment["user_id"],
+        "track_id": comment["track_id"],
+    }
+    conn.execute(
+        """INSERT INTO missions (id, type, title_ro, title_en, desc_ro, desc_en, points,
+                                 group_bonus_percent, starts_at, ends_at, status, config)
+           VALUES (?, 'share_clip', ?, ?, ?, ?, ?, 0, ?, ?, 'published', ?)
+           ON CONFLICT(id) DO UPDATE SET config = excluded.config, ends_at = excluded.ends_at,
+                                         status = 'published'""",
+        (mission_id, *SHARE_TEXTS, SHARE_POINTS, now.isoformat(timespec="seconds"),
+         (now + timedelta(days=SHARE_DAYS)).isoformat(timespec="seconds"),
+         json.dumps(config, ensure_ascii=False)),
+    )
+    return mission_id
 
 
 @mission_type("story_comment", proof="comment")
@@ -991,6 +1072,11 @@ def _decide(clip_id: str, approve_it: bool) -> dict:
         conn.execute("UPDATE clips SET approved = ? WHERE id = ?", (int(approve_it), clip_id))
         # Respins: comentariul rămâne cu promptul gata, fără clip; se poate filma din nou.
         conn.execute("UPDATE comments SET status = ? WHERE id = ?", ("approved" if approve_it else "queued", c["id"]))
+        if approve_it:  # clipul aprobat deschide misiunea de postare a fanului, în aceeași tranzacție
+            _ensure_share_mission(conn, c["id"], clip_id)
+        else:  # respins: misiunea de postare, dacă exista, se închide imediat (cu o secundă în urmă, ca să fie „ended” acum)
+            closed = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat(timespec="seconds")
+            conn.execute("UPDATE missions SET ends_at = ? WHERE id = ?", (closed, f"share-{c['id']}"))
     _event("clip.approved" if approve_it else "clip.rejected", c["id"], c["track_id"], clip_id=clip_id)
     return {"ok": True, "approved": approve_it}
 
@@ -1182,6 +1268,16 @@ def page_wall(request: Request, qr: int = 0):
 @router.get("/artist", response_class=HTMLResponse)
 def page_artist():
     return artist_page(DEMO_TRACK_ID)
+
+
+@router.get("/clip/{clip_id}", response_class=HTMLResponse)
+def page_clip(clip_id: str):
+    """Clipul singur, pe fundal negru: ecranul misiunii îl ține într-un WebView de 9:16."""
+    with connect() as conn:
+        clip = conn.execute("SELECT path FROM clips WHERE id = ? AND approved = 1", (clip_id,)).fetchone()
+    if clip is None:  # doar clipurile aprobate se văd în afara paginilor echipei
+        raise HTTPException(status_code=404, detail="clip_not_found")
+    return clip_page(f"/media/clips/{clip['path']}")
 
 
 # ---------- Timp real ----------

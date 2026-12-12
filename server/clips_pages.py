@@ -88,6 +88,23 @@ def _page(title: str, track_id: str, css: str, body: str, script: str) -> str:
     )
 
 
+# ---------- Clipul singur, pentru ecranul misiunii ----------
+
+
+def clip_page(url: str) -> str:
+    """Doar clipul, pe fundal negru, fără derulare: îl ține un WebView de 9:16 în aplicație."""
+    return (
+        '<!doctype html><html lang="ro"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+        "<title>Clip</title><style>"
+        "html,body{margin:0;height:100%;background:#000;overflow:hidden}"
+        "video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}"
+        "</style></head><body>"
+        f'<video src="{html.escape(url)}" controls autoplay loop playsinline preload="auto"></video>'
+        "</body></html>"
+    )
+
+
 # ---------- Telefonul fanului ----------
 
 _COMMENT_BODY = """

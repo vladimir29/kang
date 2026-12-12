@@ -1,17 +1,27 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, Text, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { KangarooAvatar } from '@/components/kangaroo';
 import { Body, Button, Card, Label, Pill, Row, Screen, Title } from '@/components/ui';
 import { C, R, S } from '@/constants/theme';
-import type { Mission } from '@/lib/api';
-import { errorKey, missionBadge } from '@/lib/missions';
+import type { Mission, MissionCategory } from '@/lib/api';
+import type { StringKey } from '@/lib/i18n';
+import { errorKey, missionBadge, timeLeft } from '@/lib/missions';
 import { loadMissions, useScanQueue } from '@/lib/offline';
 import { useSession } from '@/lib/session';
 
 type Load = { missions: Mission[] | null; failed: boolean; offline: boolean };
+
+/** Ordinea secțiunilor din listă; cele goale nu se văd. */
+const SECTIONS: { key: MissionCategory; title: StringKey }[] = [
+  { key: 'city', title: 'missionsCity' },
+  { key: 'story', title: 'missionsStory' },
+  { key: 'festival', title: 'missionsFestival' },
+  { key: 'partner', title: 'missionsPartner' },
+  { key: 'app', title: 'missionsApp' },
+];
 
 export default function Missions() {
   const { t, lang, user, serverUrl, refreshUser } = useSession();
@@ -121,51 +131,104 @@ export default function Missions() {
       ) : null}
       {missions?.length === 0 ? <Body style={{ color: C.muted }}>{t('missionsEmpty')}</Body> : null}
 
-      {missions?.map((m) => {
-        const badge = missionBadge(m);
+      {SECTIONS.map((section) => {
+        // cache-ul offline de dinainte de secțiuni nu are `category`: îl punem la „Din aplicație”
+        const items = (missions ?? []).filter((m) => (m.category ?? 'app') === section.key);
+        if (items.length === 0) return null;
         return (
-          <Pressable
-            key={m.id}
-            accessibilityRole="button"
-            onPress={() =>
-              // misiunea din oraș se face pe hartă, cea cu comentariul pe pagina piesei, nu dintr-o pagină de misiune
-              m.proof === 'location'
-                ? router.push('/map')
-                : m.proof === 'comment'
-                  ? router.push('/story')
-                  : router.push({ pathname: '/mission/[id]', params: { id: m.id } })
-            }
-            style={({ pressed }) => [
-              {
-                backgroundColor: C.card,
-                borderRadius: R.md,
-                borderWidth: 1,
-                borderColor: C.border,
-                padding: S.md,
-                gap: S.xs,
-              },
-              (pressed || badge) && { opacity: badge ? 0.65 : 0.8 },
-            ]}>
-            <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-              <Text style={{ color: C.text, fontSize: 18, fontWeight: '700', flex: 1 }}>{m.title[lang]}</Text>
-              <Pill text={`+${m.points}`} />
-            </Row>
-            {m.partner_name ? <Body style={{ color: C.muted, fontSize: 14 }}>{m.partner_name}</Body> : null}
-            {m.extra ? (
-              <Body style={{ color: C.muted, fontSize: 14 }}>
-                {t('cityProgress').replace('{lit}', String(m.extra.lit)).replace('{total}', String(m.extra.total))}
-              </Body>
-            ) : null}
-            {badge ? (
-              <Row>
-                {m.done ? <Ionicons name="checkmark-circle" size={18} color={badge.color} /> : null}
-                <Text style={{ color: badge.color, fontWeight: '700' }}>{t(badge.key)}</Text>
-              </Row>
-            ) : null}
-          </Pressable>
+          <View key={section.key} style={{ gap: S.xs }}>
+            <Label>{t(section.title)}</Label>
+            {items.map((m) => {
+              const badge = missionBadge(m);
+              const share = m.extra && 'clip_id' in m.extra ? m.extra : null;
+              const left = share ? timeLeft(share.expires_at, lang) : null;
+              return (
+                <Pressable
+                  key={m.id}
+                  accessibilityRole="button"
+                  onPress={() =>
+                    // misiunea din oraș se face pe hartă, cea cu comentariul pe pagina piesei, nu dintr-o pagină de misiune
+                    m.proof === 'location'
+                      ? router.push('/map')
+                      : m.proof === 'comment'
+                        ? router.push('/story')
+                        : router.push({ pathname: '/mission/[id]', params: { id: m.id } })
+                  }
+                  style={({ pressed }) => [
+                    styles.card,
+                    share && styles.shareCard,
+                    (pressed || badge) && { opacity: badge ? 0.65 : 0.8 },
+                  ]}>
+                  {share ? (
+                    <Row style={{ flexWrap: 'nowrap', gap: S.sm }}>
+                      <View style={styles.sharePlay}>
+                        <Ionicons name="play" size={20} color={C.accent} />
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+                          <Text style={{ color: C.text, fontSize: 17, fontWeight: '700', flex: 1 }}>
+                            {m.title[lang]}
+                          </Text>
+                          <Pill text={`+${m.points}`} />
+                        </Row>
+                        <Text numberOfLines={2} style={{ color: C.muted, fontSize: 14 }}>
+                          {share.comment_text}
+                        </Text>
+                        {left ? (
+                          <Text style={{ color: C.accent2, fontSize: 13, fontWeight: '700' }}>{left.text}</Text>
+                        ) : null}
+                      </View>
+                    </Row>
+                  ) : (
+                    <>
+                      <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+                        <Text style={{ color: C.text, fontSize: 18, fontWeight: '700', flex: 1 }}>{m.title[lang]}</Text>
+                        <Pill text={`+${m.points}`} />
+                      </Row>
+                      {m.partner_name ? <Body style={{ color: C.muted, fontSize: 14 }}>{m.partner_name}</Body> : null}
+                      {m.extra && 'lit' in m.extra ? (
+                        <Body style={{ color: C.muted, fontSize: 14 }}>
+                          {t('cityProgress')
+                            .replace('{lit}', String(m.extra.lit))
+                            .replace('{total}', String(m.extra.total))}
+                        </Body>
+                      ) : null}
+                    </>
+                  )}
+                  {badge ? (
+                    <Row>
+                      {m.done ? <Ionicons name="checkmark-circle" size={18} color={badge.color} /> : null}
+                      <Text style={{ color: badge.color, fontWeight: '700' }}>{t(badge.key)}</Text>
+                    </Row>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
         );
       })}
 
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: C.card,
+    borderRadius: R.md,
+    borderWidth: 1,
+    borderColor: C.border,
+    padding: S.md,
+    gap: S.xs,
+  },
+  // misiunea de postare: un dreptunghi întunecat, cu locul clipului în stânga
+  shareCard: { backgroundColor: '#000', borderColor: C.accent2 },
+  sharePlay: {
+    width: 46,
+    height: 66,
+    borderRadius: R.sm,
+    backgroundColor: C.cardHi,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

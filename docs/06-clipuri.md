@@ -3,7 +3,7 @@
 > **Stare:** merge de la un capăt la altul; starea la zi și pașii următori sunt în `12-handover-momentul-2.md`
 > **Demo:** **momentul 2** din prezentare (1:50–3:40)
 > **Proprietar:** _de completat_
-> **Ultima actualizare:** 2026-12-12
+> **Ultima actualizare:** 2026-12-13
 > **Cod:** `server/clips.py`, `server/clips_pages.py`, `server/gemini.py`, `server/omni.py`, `app/src/app/story.tsx`
 > **Arhitectură:** `00-arhitectura.md` §3.3, §5, §6, §7, D4–D14
 
@@ -15,14 +15,14 @@ Rezultatul e un clip vertical de 5 secunde, gata de postat, care arată ca piesa
 
 ## 2. Stare azi
 
-Nu există cod. `server/ai.py` face altceva: transformă o propoziție de partener într-o misiune. Nu are legătură cu clipurile.
+Fluxul există în cod: `server/clips.py` (comentariu → filtre → regizor → filmare → aprobare), `server/clips_pages.py`
+(paginile `/c`, `/wall`, `/artist`), `server/gemini.py` și `server/omni.py` (modelele), plus ecranul
+`app/src/app/story.tsx` din aplicație. Misiunea din piesă (`story_comment`) și misiunea de postare a
+clipului aprobat (`share_clip`) sunt pe motorul comun de misiuni. `server/ai.py` face altceva: transformă
+o propoziție de partener într-o misiune.
 
-Ce există doar pe hârtie:
-
-- modelul de date (`tracks`, `artist_bible`, `comments`, `states`, `jobs`, `clips`, `events`);
-- contractul API (`/api/comments`, `/api/jobs/next`, `/api/tracks/{id}/wall`, `/ws`);
-- stările (`received → judging → accepted/rejected → queued → rendering → rendered → approved`);
-- pipeline-ul și costurile.
+Ce rămâne de făcut e ținut în §6 și în jurnalul din §10; starea la zi, pe scurt, e în
+`12-handover-momentul-2.md`.
 
 ## 3. Ce înseamnă „model specializat”
 
@@ -117,6 +117,55 @@ Analiza e locală. Un LLM care ghicește bpm-ul e o halucinație scumpă.
   "safety": { "ok": true, "flags": [] }
 }
 ```
+
+### 4.6 Misiunea de postare a clipului (`share_clip`)
+
+Când artistul aprobă un clip făcut din comentariul unui fan din aplicație, fanul primește o misiune nouă:
+să posteze clipul. Nu există înainte de aprobare și nu se vede la alți oameni.
+
+- **Declanșator:** `_decide(clip_id, True)` din `server/clips.py`, în aceeași tranzacție cu aprobarea.
+  Funcția `_ensure_share_mission(conn, comment_id, clip_id)` scrie misiunea cu id stabil `share-<comment_id>`,
+  config `{clip_id, comment_id, user_id, track_id}`, owner NULL și bonus de grup 0.
+- **Valabilitate:** 7 zile de la aprobare (`SHARE_DAYS`). Lista din aplicație o ascunde după expirare;
+  proprietarul o poate deschide în continuare și vede starea „S-a încheiat”. Respingerea clipului
+  închide misiunea imediat (`ends_at = acum`).
+- **Puncte:** 40 (`SHARE_POINTS`), constantă ușor de schimbat.
+- **Dovada:** butonul „Am postat” trimite `{confirm: true}`. E pe încredere, ca orice misiune `confirm`,
+  și se păstrează cu `unverified: true`; serverul verifică doar că clipul există, e aprobat și e al fanului.
+- **Ce vede fanul:** în listă, un card întunecat cu icon de play, titlul, textul comentariului (cel mult
+  două rânduri) și numărătoarea inversă. În ecranul misiunii, comentariul sursă și clipul, într-un WebView
+  de 9:16, de la `GET /clip/{clip_id}` (doar clipuri aprobate; altfel 404).
+- **Comentariile anonime** nu primesc misiune: nu au cont căruia să i se dea punctele.
+
+#### 4.6.1 Seed pentru clipurile pregătite
+
+`server/tools/seed_clips.py` pune în bază un folder de clipuri, fără să pornească serverul:
+
+```
+clipuri/
+  01-ultimul-autobuz/
+    clip.mp4
+    comentariu.txt
+  02-copilaria/
+    clip.mp4
+    comentariu.txt
+```
+
+`comentariu.txt` are primul paragraf comentariul, apoi opțional markerul `stadii:` sau `stages:` cu
+cuvintele prin care a trecut: `received, judging, accepted, directing, queued, rendering, rendered,
+approved, rejected`. Ultimul cuvânt recunoscut hotărăște starea comentariului și aprobarea clipului
+(`approved` → 1, `rendered` → NULL, `rejected` → comentariu respins). Fără marker, stadiile se caută
+în tot textul; fără niciun stadiu, clipul intră ca `rendered`.
+
+```powershell
+cd server
+.venv/Scripts/python.exe tools/seed_clips.py ..\clipuri --user "Fan demo"
+.venv/Scripts/python.exe tools/seed_clips.py ..\clipuri --db data/proba.db
+```
+
+Id-urile sunt deterministe (`seed-<numele dosarului>`), deci rularea repetată înlocuiește seed-ul vechi.
+Clipurile se copiază în `server/data/media/clips/`. Pentru fiecare clip aprobat se creează și misiunea
+de postare. Folderul de conținut real nu e încă în repo; unealta nu depinde de el.
 
 ## 5. Contradicții și siguranță
 

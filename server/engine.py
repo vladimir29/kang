@@ -34,6 +34,24 @@ def mission_state(mission: sqlite3.Row | dict, done_count: int, now: str | None 
     return "open"
 
 
+def mission_category(mission: sqlite3.Row | dict) -> str:
+    """Secțiunea din aplicație: povești din piesă, oraș, festival, partener sau restul."""
+    if mission["type"] in ("story_comment", "share_clip"):
+        return "story"
+    if mission["type"] == "city_light":
+        return "city"
+    try:  # import întârziat: festival.py citește db.py, iar engine.py e importat de tot serverul
+        from festival import festival_mission_ids
+
+        if mission["id"] in festival_mission_ids():
+            return "festival"
+    except (OSError, ValueError, KeyError):
+        pass  # fără festivals.json misiunea nu pică, doar nu e marcată ca de festival
+    if mission["partner_name"] or mission["owner_id"]:
+        return "partner"
+    return "app"
+
+
 def public_mission(conn: sqlite3.Connection, m: sqlite3.Row, user_id: str | None) -> dict:
     """Misiunea așa cum o vede fanul: fără codul din QR."""
     done_count = conn.execute("SELECT COUNT(*) FROM completions WHERE mission_id = ?", (m["id"],)).fetchone()[0]
@@ -47,6 +65,7 @@ def public_mission(conn: sqlite3.Connection, m: sqlite3.Row, user_id: str | None
     return {
         "id": m["id"],
         "type": m["type"],
+        "category": mission_category(m),
         "proof": (mtype.proof_for(dict(m)) if mtype.proof_for else mtype.proof) if mtype else None,
         "task": custom_task(dict(m)) if m["type"] == "custom" else None,  # întrebarea/variantele, fără răspuns
         "extra": mtype.extra(conn, dict(m)) if mtype and mtype.extra else None,

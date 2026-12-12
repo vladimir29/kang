@@ -11,6 +11,7 @@ Zonele cer misiuni după id; o misiune care nu există sau nu e publicată pur �
 
 import json
 import os
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import APIRouter
@@ -51,6 +52,17 @@ def load_festivals() -> list[dict]:
             f["center"] = _env_center() or f["center"]
             f["radius_m"] = _env_radius() or f["radius_m"]
     return festivals
+
+
+@lru_cache(maxsize=1)
+def festival_mission_ids() -> frozenset[str]:
+    """Toate id-urile de misiuni cerute de zonele festivalurilor; se citește o singură dată pe proces."""
+    return frozenset(
+        mission_id
+        for festival in load_festivals()
+        for zone in festival.get("zones", [])
+        for mission_id in zone.get("mission_ids", [])
+    )
 
 
 @router.get("/api/festivals")
