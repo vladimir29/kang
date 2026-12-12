@@ -33,8 +33,8 @@ Folosire (din `server/`):
     .venv/Scripts/python.exe tools/seed_clips.py ..\\clipuri --db data/proba.db
 
 Id-urile sunt deterministe, din numele dosarului (`seed-<nume>`), deci rularea de două ori înlocuiește
-seed-ul vechi în loc să-l dubleze. Clipurile se copiază în `server/data/media/clips/<id>.mp4`.
-Nu atinge baza reală decât dacă i-o dai explicit cu `--db`.
+seed-ul vechi în loc să-l dubleze. Clipurile se copiază în `server/data/media/clips/<id>.<ext>`, păstrând
+extensia originală (.mp4, .mov, .m4v sau .webm). Nu atinge baza reală decât dacă i-o dai explicit cu `--db`.
 """
 
 import argparse
@@ -105,6 +105,7 @@ def clear_seed(conn, comment_id: str) -> None:
     conn.execute("DELETE FROM completions WHERE mission_id = ?", (mission_id,))
     conn.execute("DELETE FROM missions WHERE id = ?", (mission_id,))
     conn.execute("DELETE FROM clips WHERE comment_id = ?", (comment_id,))
+    conn.execute("DELETE FROM jobs WHERE comment_id = ?", (comment_id,))
     conn.execute("DELETE FROM comments WHERE id = ?", (comment_id,))
 
 
@@ -157,6 +158,7 @@ def main(argv: list[str] | None = None) -> int:
             approved = 1 if stage == "approved" else 0
             if stage == "rendered":
                 approved = None
+            clip_path = f"{clip_id}{video.suffix.lower()}"  # nu redenumi .mov/.webm în .mp4: browserul nu le-ar reda
             conn.execute(
                 """INSERT INTO comments (id, track_id, author, text, status, round, created_at, user_id)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
@@ -165,10 +167,10 @@ def main(argv: list[str] | None = None) -> int:
             conn.execute(
                 """INSERT INTO clips (id, comment_id, path, prompt_json, approved, created_at)
                    VALUES (?, ?, ?, ?, ?, ?)""",
-                (clip_id, comment_id, f"{clip_id}.mp4",
+                (clip_id, comment_id, clip_path,
                  json.dumps({"model": "seed", "folder": folder.name}, ensure_ascii=False), approved, now_iso()),
             )
-            shutil.copyfile(video, CLIPS_DIR / f"{clip_id}.mp4")
+            shutil.copyfile(video, CLIPS_DIR / clip_path)
             mission_id = _ensure_share_mission(conn, comment_id, clip_id) if stage == "approved" else None
             mission = f", misiune {mission_id}" if mission_id else ""
             print(f"{folder.name}: {status}, clip {clip_id}{mission}")
