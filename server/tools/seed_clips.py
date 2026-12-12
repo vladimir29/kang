@@ -34,7 +34,8 @@ Folosire (din `server/`):
 
 Id-urile sunt deterministe, din numele dosarului (`seed-<nume>`), deci rularea de două ori înlocuiește
 seed-ul vechi în loc să-l dubleze. Clipurile se copiază în `server/data/media/clips/<id>.<ext>`, păstrând
-extensia originală (.mp4, .mov, .m4v sau .webm). Nu atinge baza reală decât dacă i-o dai explicit cu `--db`.
+extensia originală (.mp4, .mov, .m4v sau .webm). Fără `--db` scrie în baza de lucru
+(`server/data/misiuni.db`); dă `--db` pentru o copie de probă.
 """
 
 import argparse

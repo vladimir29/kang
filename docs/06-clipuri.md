@@ -167,7 +167,8 @@ cd server
 Id-urile sunt deterministe (`seed-<numele dosarului>`), deci rularea repetată înlocuiește seed-ul vechi.
 Orice video `.mp4`, `.mov`, `.m4v` sau `.webm` e acceptat; se copiază în `server/data/media/clips/` cu
 extensia originală, ca browserul să-l poată reda. Pentru fiecare clip aprobat se creează și misiunea
-de postare. Folderul de conținut real nu e încă în repo; unealta nu depinde de el.
+de postare. Fără `--db`, unealta scrie în baza de lucru; pentru probă, dă `--db data/proba.db`. Folderul
+de conținut real nu e încă în repo; unealta nu depinde de el.
 
 ## 5. Contradicții și siguranță
 
