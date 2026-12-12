@@ -33,7 +33,7 @@ Toate docurile au aceleași 7 secțiuni. `06-clipuri.md` și `08-demo-si-pitch.m
 | [03](03-social.md) | Prieteni, clasament, grupuri | merge | L1 | feed + constrângeri atomice |
 | [04](04-avatar.md) | Cangurul | merge, dar slab; arhitectură 3D propusă | L1 | decizia pe propunerea 3D + selfie |
 | [05](05-marketplace.md) | Magazinul de puncte | merge | L1 | recompense reale + stoc |
-| [06](06-clipuri.md) | Clipuri și direcție artistică | nou | **momentul 2** | judge + un clip live |
+| [06](06-clipuri.md) | Clipuri și direcție artistică | merge | **momentul 2** | vezi [handover](12-handover-momentul-2.md): imaginile echipei în moodboard, credit de filmare |
 | [07](07-partener.md) | Fața partenerului | merge în `mock` | L1 | modelul real |
 | [08](08-demo-si-pitch.md) | Demo 4 min + Q&A 3 min | nou | — | repetiție cu cronometru |
 

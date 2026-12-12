@@ -1,10 +1,10 @@
 # 06 · Clipuri și direcție artistică
 
-> **Stare:** nou — zero cod în repo. Există doar arhitectura.
+> **Stare:** merge de la un capăt la altul; starea la zi și pașii următori sunt în `12-handover-momentul-2.md`
 > **Demo:** **momentul 2** din prezentare (1:50–3:40)
 > **Proprietar:** _de completat_
 > **Ultima actualizare:** 2026-12-12
-> **Cod:** de creat. Nu există în `server/` sau `app/`.
+> **Cod:** `server/clips.py`, `server/clips_pages.py`, `server/gemini.py`, `server/omni.py`, `app/src/app/story.tsx`
 > **Arhitectură:** `00-arhitectura.md` §3.3, §5, §6, §7, D4–D14
 
 ## 1. Ce face
