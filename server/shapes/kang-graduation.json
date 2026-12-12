@@ -1,0 +1,209 @@
+{
+  "note": "FORMA NOUA graduation (13 dec.): varianta de proba cu cangurul absolvent, care inlocuieste bufnita ca desen final. NU e forma live (kang.json ramane neschimbat); se porneste cu MISIUNI_CITY_SHAPE=kang-graduation. Punctele vin din shapes/sursa/graduation-puncte.png (tools/extract_points.py), desenele din shapes/sursa/graduation.png (desenul complet) si shapes/sursa/graduation-intermediar.png (primele linii, pixeli din desenul final); traseele se fac cu tools/make_traces_graduation.py: 'middle' = primele linii, 'owl' = restul desenului, 'dots' = pupilele si nasul. x, y in 0..100 din patratul imaginii, y in jos. 'size_m' = latura patratului in metri, centrat pe centrul orasului. Fara umplutura (decoys 0). 'two_step': prima declansare aduce primele linii, a doua aduce restul desenului si petele, dupa 'final_countdown' secunde. Atentie: daca se schimba punctele, se schimba amprenta (digest) si harta se stinge la pornire.",
+  "size_m": 9000,
+  "decoys": 0,
+  "threshold_percent": 80,
+  "timeline_s": {
+    "countdown": 0,
+    "kangaroo": 5,
+    "hold": 6,
+    "final_countdown": 5,
+    "owl": 6,
+    "fade": 2,
+    "beam": 5,
+    "eyes_after": 1.5
+  },
+  "two_step": true,
+  "points": {
+    "p01": [
+      41.41,
+      11.84
+    ],
+    "p02": [
+      19.78,
+      11.91
+    ],
+    "p03": [
+      31.97,
+      13.78
+    ],
+    "p04": [
+      23.53,
+      15.03
+    ],
+    "p05": [
+      46.22,
+      16.28
+    ],
+    "p06": [
+      17.66,
+      16.53
+    ],
+    "p07": [
+      36.53,
+      19.78
+    ],
+    "p08": [
+      23.28,
+      20.22
+    ],
+    "p09": [
+      43.34,
+      20.84
+    ],
+    "p10": [
+      29.03,
+      26.91
+    ],
+    "p11": [
+      21.78,
+      29.78
+    ],
+    "p12": [
+      38.47,
+      30.03
+    ],
+    "p13": [
+      33.53,
+      33.09
+    ],
+    "p14": [
+      25.91,
+      33.28
+    ],
+    "p15": [
+      44.97,
+      33.91
+    ],
+    "p16": [
+      29.09,
+      37.53
+    ],
+    "p17": [
+      20.53,
+      40.16
+    ],
+    "p18": [
+      60.78,
+      43.03
+    ],
+    "p19": [
+      28.47,
+      43.47
+    ],
+    "p20": [
+      66.53,
+      52.03
+    ],
+    "p21": [
+      46.22,
+      53.03
+    ],
+    "p22": [
+      21.91,
+      56.34
+    ],
+    "p23": [
+      31.03,
+      57.97
+    ],
+    "p24": [
+      19.78,
+      59.03
+    ],
+    "p25": [
+      35.47,
+      60.34
+    ],
+    "p26": [
+      41.22,
+      68.03
+    ],
+    "p27": [
+      57.28,
+      69.53
+    ],
+    "p28": [
+      33.72,
+      69.72
+    ],
+    "p29": [
+      60.47,
+      72.53
+    ],
+    "p30": [
+      43.22,
+      72.84
+    ],
+    "p31": [
+      56.84,
+      73.78
+    ],
+    "p32": [
+      73.41,
+      74.78
+    ],
+    "p33": [
+      37.34,
+      76.47
+    ],
+    "p34": [
+      75.78,
+      77.78
+    ],
+    "p35": [
+      55.41,
+      79.03
+    ],
+    "p36": [
+      45.78,
+      80.53
+    ],
+    "p37": [
+      91.28,
+      83.59
+    ],
+    "p38": [
+      35.47,
+      87.47
+    ]
+  },
+  "places": {
+    "p03": "PROVITA",
+    "p21": "Monumentul Eroilor Poliţişti",
+    "p15": "Facultatea de Management",
+    "p11": "Biserica Ortodoxă \"Sfânta Vineri Nouă\"",
+    "p27": "Vertical Bucuresti",
+    "p10": "Tempoart Gallery - TCB",
+    "p20": "Teatrul Metronom",
+    "p05": "Muzeul Memorial \"George Călinescu\"",
+    "p09": "Constantin Brâncuși",
+    "p33": "Primăria Sectorului 5",
+    "p37": "Biserica Ortodoxă Sf Gheorghe Hozevitul",
+    "p25": "Senatul",
+    "p29": "Parc Timpuri Noi",
+    "p31": "Stâlpul Electric Verzișori",
+    "p36": "Memorialul Eroilor Neamului",
+    "p02": "Piața Domenii",
+    "p01": "Monumentul Eroilor Piloți de Vânătoare",
+    "p19": "Muzeul Militar",
+    "p12": "Piața Victoriei 1",
+    "p17": "Biblioteca Chimiei",
+    "p28": "Dac",
+    "p24": "Biserica Sfântul Dimitrie Izvorâtorul de Mir",
+    "p22": "Parcul Romniceanu",
+    "p18": "Galeria Posibilă",
+    "p34": "Wellness & Pool BabySpa",
+    "p26": "Serviciul Stare Civilă Sector 4",
+    "p07": "Paraclisul Parhon",
+    "p04": "Monumentul Topogeodezilor Militari",
+    "p14": "Locomotivă",
+    "p30": "Doctor Constantin I. Istrati",
+    "p23": "Facultatea de Medicină Veterinară",
+    "p16": "Piața Matache",
+    "p35": "Parc Constantin Rădulescu-Motru",
+    "p38": "Stadionul Electromagnetica",
+    "p13": "Biserica Ortodoxă „Sfântul Nicolae - Buzești (Dulgheri)”"
+  },
+  "traces": "kang-graduation-trasee.json"
+}
