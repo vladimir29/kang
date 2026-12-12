@@ -2,17 +2,19 @@
 
 Rezultatul e `shapes/kang-graduation-trasee.json`: `middle` = traseele primelor linii
 (corpul de sub jacheta: coada, picioarele si adidasii, taiate din `graduation.png` dupa
-regiune), `owl` = restul desenului (capul, jacheta, mainile), `dots` = petele pline
-(pupilele, nasul, nasturii mici), `stroke` = grosimea de referinta a conturului si
-`widths` = grosimea fiecarui traseu, in aceeasi ordine ca traseele. Totul e in
-coordonatele formei (0..100), cu y in jos.
+regiune), `owl` = restul desenului (capul, jacheta, mainile, ochiul din stanga doar cu
+contur), `dots` = petele pline (nasul, nasturii mici), `fills` = irisul plin al ochiului
+din dreapta si `holes` = sclipirile lui (gauri in iris), `stroke` = grosimea de referinta
+a conturului si `widths` = grosimea fiecarui traseu, in aceeasi ordine ca traseele. Totul
+e in coordonatele formei (0..100), cu y in jos.
 
 Desenele sunt negru pe alb, 1600x1600. Nu mai curatam liniile: toate detaliile (nasturi,
 gaici, nervuri, sireturi, cusaturi) raman in trasee, cu grosimea lor reala; harta le
 deseneaza mai subtiri decat conturul, ca sa se citeasca. `middle` se taie din desenul
 final dupa regiune, nu prin filtrarea componentelor: aproape tot desenul e o singura
-componenta. Petele pline mici (pupilele, nasul, nasturii) se scot din linii si se pun in
-`dots`, ca sa nu iasa ca niste noduri.
+componenta. Petele pline mici (nasul, nasturii) se scot din linii si se pun in `dots`, ca
+sa nu iasa ca niste noduri; irisul plin se pune in `fills`, iar sclipirile lui se taie ca
+`holes`, ca sa se vada ca in desen.
 
 Unealta de dezvoltare: cere numpy si scipy, pe care mediul serverului nu le are. Din `server/`:
     python tools/make_traces_graduation.py [previzualizare.png]
@@ -154,6 +156,46 @@ def disk(r):
     return x * x + y * y <= r * r
 
 
+def hull(points, tol=1.2):
+    """Conturul convex al unui nor de pixeli, simplificat (irisul si sclipirile sunt ovale)."""
+    pts = sorted(set(map(tuple, points)))
+    if len(pts) < 3:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    ring = np.asarray(lower[:-1] + upper[:-1], float)
+    return [tuple(p) for p in simplify(ring, tol)]
+
+
+def eye_fill(lab, idx):
+    """Irisul plin (contur convex) si gaurile lui (sclipirile), in coordonatele formei."""
+    m = lab == idx
+    ys, xs = np.where(m)
+    y0, x0 = ys.min(), xs.min()
+    sub = m[y0:ys.max() + 1, x0:xs.max() + 1]
+    bg, bn = ndi.label(~sub)
+    holes = []
+    for h in range(1, bn + 1):
+        hm = bg == h
+        if hm[0, :].any() or hm[-1, :].any() or hm[:, 0].any() or hm[:, -1].any():
+            continue  # atinge marginea: e fundalul din afara irisului
+        hy, hx = np.where(hm)
+        holes.append(hull(list(zip(hx + x0, hy + y0))))
+    scale = lambda ring: [[round(float(px) / K, 2), round(float(py) / K, 2)] for px, py in ring]
+    return scale(hull(list(zip(xs, ys)))), [scale(h) for h in holes]
+
+
 def middle_mask(source):
     """Primele linii: corpul de sub jacheta (coada, picioarele, adidasii).
 
@@ -217,20 +259,18 @@ def main() -> None:
     yy = np.mgrid[:source.shape[0], :source.shape[1]][0]
     edt = ndi.distance_transform_edt(source)
 
-    # Petele pline: pupilele (ovalele ochilor raman goale in primele linii, apoi ochii se
-    # umplu), nasul si nasturii mici. Nasturii ies din componentele mici si rotunde.
-    face_dots = [
-        [37.34, 24.92, 2.4],   # pupila dreapta
-        [22.97, 24.74, 2.4],   # pupila stanga
-        [29.53, 29.60, 1.9],   # nasul
-    ]
+    # Ochiul din dreapta (al nostru) are irisul plin, cu cele trei sclipiri ca gauri; ochiul
+    # din stanga ramane doar contur (irisul si sclipirile lui se traseaza ca linii). Nasul si
+    # nasturii mici raman pete pline.
+    iris, sparkles = eye_fill(lab, 6)
+    face_dots = [[29.53, 29.60, 1.9]]   # nasul
     button_dots, button_mask = small_dots(lab, n)
     dots = face_dots + button_dots
 
-    # Liniile: tot desenul, fara petele pline. Nasul si filtrumul se scot din componenta
+    # Liniile: tot desenul, fara irisul plin. Nasul si filtrumul se scot din componenta
     # fetei, dar gura ramane.
     nose = (lab == 9) & (yy < int(32.66 * K))
-    lines = source & ~np.isin(lab, [6, 7]) & ~nose & ~button_mask
+    lines = source & ~np.isin(lab, [6]) & ~nose & ~button_mask
 
     mid = middle_mask(source)
     only = np.full(source.shape, 255, np.uint8)
@@ -307,13 +347,16 @@ def main() -> None:
         out["owl"] = [q for q, _ in pairs]
         out["widths"]["owl"] = [w for _, w in pairs]
     out["dots"] = dots
+    out["fills"] = [iris]
+    out["holes"] = sparkles
     out["stroke"] = round(STROKE / K, 2)
     path = Path(args.out)
     path.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     length = lambda ps: sum(plen(q) for q in ps)
     print(f"middle: {len(out['middle'])} trasee, {length(out['middle']):.0f} unitati; "
           f"owl: {len(out['owl'])} trasee, {length(out['owl']):.0f} unitati; "
-          f"{len(dots)} pete; grosimi {min(out['widths']['middle'] + out['widths']['owl']):.2f}.."
+          f"{len(dots)} pete, {len(out['fills'])} umpluturi, {len(sparkles)} sclipiri; "
+          f"grosimi {min(out['widths']['middle'] + out['widths']['owl']):.2f}.."
           f"{max(out['widths']['middle'] + out['widths']['owl']):.2f}; {path.stat().st_size} octeti")
 
     # previzualizare: primele linii singure, apoi tot desenul (restul cu alta culoare, doar aici)
@@ -334,6 +377,10 @@ def main() -> None:
         if col:
             for x, y, r in dots:
                 draw.ellipse((ox + (x - r) * S / 100, (y - r) * S / 100, ox + (x + r) * S / 100, (y + r) * S / 100), fill=(255, 120, 220))
+            for f in out["fills"]:
+                draw.polygon([(ox + x * S / 100, y * S / 100) for x, y in f], fill=(255, 120, 220))
+            for h in out["holes"]:
+                draw.polygon([(ox + x * S / 100, y * S / 100) for x, y in h], fill=(11, 10, 32))
         for name, (x, y) in points.items():
             draw.ellipse((ox + x * S / 100 - 7, y * S / 100 - 7, ox + x * S / 100 + 7, y * S / 100 + 7), fill=(198, 255, 61))
             draw.text((ox + x * S / 100 + 9, y * S / 100 - 13), name[1:], fill=(150, 150, 150))

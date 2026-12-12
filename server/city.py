@@ -383,7 +383,8 @@ def _reveal_payload(at_ms: int, final_at: int | None = None) -> dict:
                 # grosimea fiecărui traseu, în aceeași ordine; formele vechi n-au `widths` și rămân pe `stroke`
                 **({"widths": SHAPE.traces["widths"]} if "widths" in SHAPE.traces else {}),
                 "middle": SHAPE.traces["middle"],
-                **({"owl": SHAPE.traces["owl"], "dots": SHAPE.traces["dots"]}
+                **({"owl": SHAPE.traces["owl"], "dots": SHAPE.traces["dots"],
+                    **{k: SHAPE.traces[k] for k in ("fills", "holes") if k in SHAPE.traces}}
                    if final_at is not None or not SHAPE.two_step else {}),
             }
             if SHAPE.traces

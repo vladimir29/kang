@@ -462,6 +462,14 @@ function drawBeam(ctx, P, bp) {
       });
     }
     for (const d of tr.dots || []) { g.beginPath(); g.arc(d[0] * k, d[1] * k, d[2] * k, 0, 2 * Math.PI); g.fill(); }
+    const poly = (pts) => { g.beginPath(); g.moveTo(pts[0][0] * k, pts[0][1] * k);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0] * k, pts[i][1] * k); g.closePath(); g.fill(); };
+    for (const f of tr.fills || []) poly(f);
+    if (tr.holes && tr.holes.length) {  // sclipirile: gauri in irisul plin
+      g.globalCompositeOperation = 'destination-out';
+      for (const h of tr.holes) poly(h);
+      g.globalCompositeOperation = 'source-over';
+    }
   }
   // sursa de lumină trece prin spatele desenului, de la stânga la dreapta; luminează doar ce e aproape de ea
   const u = -0.3 + 1.6 * bp, v = 0.52, env = Math.sin(Math.PI * Math.min(1, Math.max(0, bp)));
@@ -517,10 +525,19 @@ function drawFx(kp, op, fadeP, beamP) {
   };
   trace(pieces.middle, kp);
   trace(pieces.owl, op);
-  if (op > 0.8 && reveal.traces.dots) {  // pupilele, la urmă
+  const tr = reveal.traces;
+  if (op > 0.8 && (tr.dots || tr.fills)) {  // petele pline si irisul, la urma
     ctx.lineWidth = lw; ctx.shadowBlur = lw * 1.5;
     ctx.globalAlpha = Math.min(1, (op - 0.8) / 0.2);
-    for (const d of reveal.traces.dots) { ctx.beginPath(); ctx.arc(X(d), Y(d), d[2] * P.scale, 0, 2 * Math.PI); ctx.fill(); }
+    for (const d of tr.dots || []) { ctx.beginPath(); ctx.arc(X(d), Y(d), d[2] * P.scale, 0, 2 * Math.PI); ctx.fill(); }
+    const poly = (pts) => { ctx.beginPath(); ctx.moveTo(X(pts[0]), Y(pts[0]));
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(X(pts[i]), Y(pts[i])); ctx.closePath(); ctx.fill(); };
+    for (const f of tr.fills || []) poly(f);
+    if (tr.holes && tr.holes.length) {  // sclipirile: gauri in irisul plin
+      ctx.shadowBlur = 0; ctx.fillStyle = '#060510';
+      for (const h of tr.holes) poly(h);
+      ctx.fillStyle = '#fff';
+    }
     ctx.globalAlpha = 1;
   }
   ctx.shadowBlur = 0;

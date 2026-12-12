@@ -92,6 +92,8 @@ def main() -> int:
                 print(f"PROBLEMĂ: `widths` nu are aceeași lungime ca traseele la: {', '.join(short)}")
             elif allw:
                 print(f"grosimi pe trasee: {min(allw):.2f}..{max(allw):.2f} unități")
+        if tr.get("fills"):
+            print(f"umpluturi: {len(tr['fills'])}, sclipiri (găuri): {len(tr.get('holes', []))}")
         if not segs["middle"] or not segs["owl"]:
             bad += 1
             print("PROBLEMĂ: lipsesc traseele primelor linii sau ale desenului final")
