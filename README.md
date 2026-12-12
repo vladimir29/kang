@@ -67,6 +67,7 @@ Ca să o iei de la zero (misiuni, conturi, puncte), oprește serverul și șterg
 - **Sunetul reveal-ului (12 dec., 17:20), doar pe ecranul mare:** butonul „🔊 Pornește sunetul” din stânga jos (browserul cere o apăsare pe pagină). Pregătirea cântă în buclă până la a doua declanșare, pe numărătoare urcă un riser, iar dropul cade exact în clipa formei finale. Piesa e `server/static/audio/reveal-muzica.mp3` (originală, generată cu Lyria 3.5 de `server/tools/make_reveal_music.py`), iar momentele ei sunt în `server/static/audio/reveal-muzica.json`.
 - Fără internet, liniile și ochii se văd și pe fondul simplu.
 - Cod: `server/city_shape.py` (forma), `server/city.py` (pragul și clipa de pornire, tabela `city_state`), `server/city_pages.py` (desenul).
+- **Skill pentru hartă** (pentru agenți de cod, de exemplu opencode cu DeepSeek): `.opencode/skills/harta-reveal/SKILL.md` descrie strategia punctelor, traseele desenului, reveal-ul în doi pași, sunetul și verificarea. opencode îl găsește singur când e pornit din folderul proiectului. `server/tools/check_shape.py` verifică o formă fără server și fără browser.
 
 ## Planul din 12 dec. (ziua de build)
 
