@@ -1,6 +1,6 @@
 # 05 · Marketplace — magazinul de puncte
 
-> **Stare:** merge în demo, dar vinde doar cosmetice.
+> **Stare:** merge în demo: cosmetice pentru cangur și o vitrină de oferte de la parteneri (mock, doar în UI).
 > **Demo:** L1 (punctele se cheltuie pe cangur)
 > **Proprietar:** _de completat_
 > **Cod:** `server/avatar.py`, `server/db.py`
@@ -20,6 +20,7 @@ Fanul strânge puncte din misiuni și le cheltuie pe lucruri pentru cangur: blă
 | Portofelul | `server/db.py` | `users.points`, scăzut la cumpărare |
 | Proprietatea | `server/db.py` | `user_items (user_id, item_id, acquired_at)` |
 | Ecrane | `shop.tsx`, `avatar.tsx` | listă, preț, „cumpără”, „echipează”, link la itemii blocați |
+| Ofertele partenerilor | `app/src/lib/offers.ts`, `app/src/components/shop-offers.tsx` | vitrina „Parteneri” din `shop.tsx`: 10 oferte statice, filtru pe categorii, cod demonstrativ generat local; fără server, fără scădere de puncte |
 
 Economia de puncte:
 
@@ -80,6 +81,7 @@ Economia de puncte:
 |---|---|---|---|---|---|
 | — | — | catalog + prețuri | — | — | pasul 7 |
 | — | — | cumpărare + echipare | — | — | pasul 7 |
+| 2026-12-13 | — | două taburi în magazin | comutator „Cangur / Parteneri” în `shop.tsx` (și `?section=partners`); vitrină de 10 oferte mock în `offers.ts` și `shop-offers.tsx`, filtru pe categorii, cod demonstrativ generat local; titlul devine „Magazin” | redeem real, stoc, cod validabil; ofertele nu ating serverul și nu scad puncte | — |
 | — | — | recompense reale | — | — | — |
 | — | — | istoric + refund | — | — | — |
 | — | — | cumpărare atomică | — | — | — |

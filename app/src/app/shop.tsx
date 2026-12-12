@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import { KangarooAvatar } from '@/components/kangaroo';
+import { ShopOffers } from '@/components/shop-offers';
 import {
   BackHeader,
   Body,
@@ -27,10 +28,16 @@ import type { StringKey } from '@/lib/i18n';
 import { errorKey } from '@/lib/missions';
 import { useSession } from '@/lib/session';
 
+/** Cele două părți ale magazinului: lucruri pentru cangur și ofertele partenerilor. */
+type ShopSection = 'kangaroo' | 'partners';
+
 export default function ShopScreen() {
   const { t, lang, user, serverUrl, refreshUser } = useSession();
   const router = useRouter();
-  const params = useLocalSearchParams<{ category?: string }>();
+  const params = useLocalSearchParams<{ category?: string; section?: string }>();
+  const [section, setSection] = useState<ShopSection>(() =>
+    params.section === 'partners' ? 'partners' : 'kangaroo',
+  );
   const [state, setState] = useState<AvatarState | null>(null);
   const [tab, setTab] = useState<AvatarCategory>(() =>
     AVATAR_CATEGORIES.some((category) => category.id === params.category)
@@ -103,78 +110,101 @@ export default function ShopScreen() {
     <Screen>
       <BackHeader title={t('shopTitle')} label={t('back')} onBack={goBack} />
 
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Body style={{ color: C.muted }}>{t('shopHint')}</Body>
-        <Pill text={`${points} ${t('points')}`} />
+      <Row>
+        <Chip
+          label={t('shopSectionKangaroo')}
+          selected={section === 'kangaroo'}
+          onPress={() => setSection('kangaroo')}
+        />
+        <Chip
+          label={t('shopSectionPartners')}
+          selected={section === 'partners'}
+          onPress={() => setSection('partners')}
+        />
       </Row>
 
-      {error ? <Body style={{ color: C.danger }}>{t(error)}</Body> : null}
-      {!state ? <ActivityIndicator color={C.accent} /> : null}
-
-      {state ? (
+      {section === 'partners' ? (
+        <ShopOffers />
+      ) : (
         <>
-          <Row>
-            {AVATAR_CATEGORIES.map((category) => (
-              <Chip
-                key={category.id}
-                label={t(category.label)}
-                selected={tab === category.id}
-                onPress={() => setTab(category.id)}
-              />
-            ))}
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Body style={{ color: C.muted }}>{t('shopHint')}</Body>
+            <Pill text={`${points} ${t('points')}`} />
           </Row>
 
-          <View style={{ gap: S.sm }}>
-            {items.map((item) => {
-              const affordable = points >= item.price;
-              return (
-                <Card key={item.id}>
-                  <Row style={{ gap: S.md }}>
-                    <KangarooAvatar
-                      config={{ ...state.config, [item.category]: item.id }}
-                      size={64}
-                    />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>
-                        {item.name[lang]}
-                      </Text>
-                      <Text
-                        style={{
-                          color: item.owned ? C.ok : affordable ? C.accent : C.muted,
-                          fontWeight: '700',
-                        }}>
-                        {item.price === 0
-                          ? t('itemFree')
-                          : item.owned
-                            ? t('itemOwned')
-                            : `${item.price} ${t('points')}`}
-                      </Text>
-                      {item.equipped ? <Label>{t('itemEquipped')}</Label> : null}
-                    </View>
-                    {item.owned ? (
-                      <Button
-                        kind={item.equipped ? 'ghost' : 'secondary'}
-                        title={item.equipped ? t('itemEquipped') : t('equip')}
-                        disabled={item.equipped}
-                        loading={busy === item.id}
-                        onPress={() => void wear(item)}
-                      />
-                    ) : (
-                      <Button
-                        title={t('buy')}
-                        loading={busy === item.id}
-                        onPress={() => void buy(item)}
-                      />
-                    )}
-                  </Row>
-                </Card>
-              );
-            })}
-          </View>
+          {error ? <Body style={{ color: C.danger }}>{t(error)}</Body> : null}
+          {!state ? <ActivityIndicator color={C.accent} /> : null}
 
-          <Button kind="secondary" title={t('customizeAvatar')} onPress={() => router.push('/avatar')} />
+          {state ? (
+            <>
+              <Row>
+                {AVATAR_CATEGORIES.map((category) => (
+                  <Chip
+                    key={category.id}
+                    label={t(category.label)}
+                    selected={tab === category.id}
+                    onPress={() => setTab(category.id)}
+                  />
+                ))}
+              </Row>
+
+              <View style={{ gap: S.sm }}>
+                {items.map((item) => {
+                  const affordable = points >= item.price;
+                  return (
+                    <Card key={item.id}>
+                      <Row style={{ gap: S.md }}>
+                        <KangarooAvatar
+                          config={{ ...state.config, [item.category]: item.id }}
+                          size={64}
+                        />
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>
+                            {item.name[lang]}
+                          </Text>
+                          <Text
+                            style={{
+                              color: item.owned ? C.ok : affordable ? C.accent : C.muted,
+                              fontWeight: '700',
+                            }}>
+                            {item.price === 0
+                              ? t('itemFree')
+                              : item.owned
+                                ? t('itemOwned')
+                                : `${item.price} ${t('points')}`}
+                          </Text>
+                          {item.equipped ? <Label>{t('itemEquipped')}</Label> : null}
+                        </View>
+                        {item.owned ? (
+                          <Button
+                            kind={item.equipped ? 'ghost' : 'secondary'}
+                            title={item.equipped ? t('itemEquipped') : t('equip')}
+                            disabled={item.equipped}
+                            loading={busy === item.id}
+                            onPress={() => void wear(item)}
+                          />
+                        ) : (
+                          <Button
+                            title={t('buy')}
+                            loading={busy === item.id}
+                            onPress={() => void buy(item)}
+                          />
+                        )}
+                      </Row>
+                    </Card>
+                  );
+                })}
+              </View>
+
+              <Button
+                kind="secondary"
+                title={t('customizeAvatar')}
+                onPress={() => router.push('/avatar')}
+              />
+            </>
+          ) : null}
         </>
-      ) : null}
+      )}
     </Screen>
   );
 }
