@@ -83,6 +83,15 @@ def main() -> int:
         segs = {key: [(q[i], q[i + 1]) for q in tr.get(key, []) for i in range(len(q) - 1)] for key in ("middle", "owl")}
         print(f"trasee: primele linii {len(tr.get('middle', []))}, restul desenului {len(tr.get('owl', []))}, "
               f"pete {len(tr.get('dots', []))}, grosime {tr.get('stroke')} unități")
+        wd = tr.get("widths")
+        if wd:
+            short = [k for k in ("middle", "owl") if len(wd.get(k, [])) != len(tr.get(k, []))]
+            allw = wd.get("middle", []) + wd.get("owl", [])
+            if short:
+                bad += 1
+                print(f"PROBLEMĂ: `widths` nu are aceeași lungime ca traseele la: {', '.join(short)}")
+            elif allw:
+                print(f"grosimi pe trasee: {min(allw):.2f}..{max(allw):.2f} unități")
         if not segs["middle"] or not segs["owl"]:
             bad += 1
             print("PROBLEMĂ: lipsesc traseele primelor linii sau ale desenului final")

@@ -407,16 +407,17 @@ function buildPieces() {
   if (piecesKey === key) return;
   piecesKey = key;
   const rand = rng(reveal.at % 2147483647);
-  const chop = (paths) => {  // bucăți de cel mult vreo 9 unități, fiecare cu clipa și sensul ei
+  const chop = (paths, widths) => {  // bucăți de cel mult vreo 9 unități, fiecare cu clipa, sensul și grosimea ei
     const out = [];
-    for (const path of paths) {
+    for (let pi = 0; pi < paths.length; pi++) {
+      const path = paths[pi], w = widths && widths[pi];
       let cur = [path[0]], len = 0;
       for (let i = 1; i < path.length; i++) {
         cur.push(path[i]);
         len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
-        if (len >= 9 && i < path.length - 1) { out.push({ pts: cur, len: len }); cur = [path[i]]; len = 0; }
+        if (len >= 9 && i < path.length - 1) { out.push({ pts: cur, len: len, w: w }); cur = [path[i]]; len = 0; }
       }
-      if (cur.length > 1) out.push({ pts: cur, len: len });
+      if (cur.length > 1) out.push({ pts: cur, len: len, w: w });
     }
     for (const p of out) {
       if (rand() < 0.5) p.pts = p.pts.slice().reverse();
@@ -425,7 +426,8 @@ function buildPieces() {
     }
     return out;
   };
-  pieces = { middle: chop(tr.middle), owl: tr.owl ? chop(tr.owl) : [] };  // primele linii ies la fel și fără restul
+  pieces = { middle: chop(tr.middle, tr.widths && tr.widths.middle),  // primele linii ies la fel și fără restul
+             owl: tr.owl ? chop(tr.owl, tr.widths && tr.widths.owl) : [] };
 }
 
 function fxProj() {  // din coordonatele formei în pixelii ecranului, după cele trei colțuri ale pătratului
@@ -448,12 +450,16 @@ function drawBeam(ctx, P, bp) {
     glowKey = piecesKey;
     glowCanvas = document.createElement('canvas'); glowCanvas.width = glowCanvas.height = S;
     beamCanvas = document.createElement('canvas'); beamCanvas.width = beamCanvas.height = S;
-    const g = glowCanvas.getContext('2d'), k = S / 100;
-    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = tr.stroke * k;
-    for (const path of tr.middle.concat(tr.owl || [])) {
-      g.beginPath(); g.moveTo(path[0][0] * k, path[0][1] * k);
-      for (let i = 1; i < path.length; i++) g.lineTo(path[i][0] * k, path[i][1] * k);
-      g.stroke();
+    const g = glowCanvas.getContext('2d'), k = S / 100, wsets = tr.widths || {};
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.fillStyle = '#fff';
+    for (const key of ['middle', 'owl']) {  // fiecare traseu cu grosimea lui
+      const ws = wsets[key] || [];
+      (tr[key] || []).forEach((path, idx) => {
+        g.lineWidth = Math.max(1, (ws[idx] || tr.stroke) * k);
+        g.beginPath(); g.moveTo(path[0][0] * k, path[0][1] * k);
+        for (let i = 1; i < path.length; i++) g.lineTo(path[i][0] * k, path[i][1] * k);
+        g.stroke();
+      });
     }
     for (const d of tr.dots || []) { g.beginPath(); g.arc(d[0] * k, d[1] * k, d[2] * k, 0, 2 * Math.PI); g.fill(); }
   }
@@ -499,6 +505,8 @@ function drawFx(kp, op, fadeP, beamP) {
     for (const p of list) {
       const f = (prog - p.t0) / p.d;
       if (f <= 0) continue;
+      const w = Math.max(2, (p.w || reveal.traces.stroke) * P.scale);  // detaliile fine rămân subțiri
+      ctx.lineWidth = w; ctx.shadowBlur = w * 1.5;
       ctx.beginPath();
       ctx.moveTo(X(p.pts[0]), Y(p.pts[0]));
       for (let i = 1; i < p.pts.length; i++) ctx.lineTo(X(p.pts[i]), Y(p.pts[i]));
@@ -510,6 +518,7 @@ function drawFx(kp, op, fadeP, beamP) {
   trace(pieces.middle, kp);
   trace(pieces.owl, op);
   if (op > 0.8 && reveal.traces.dots) {  // pupilele, la urmă
+    ctx.lineWidth = lw; ctx.shadowBlur = lw * 1.5;
     ctx.globalAlpha = Math.min(1, (op - 0.8) / 0.2);
     for (const d of reveal.traces.dots) { ctx.beginPath(); ctx.arc(X(d), Y(d), d[2] * P.scale, 0, 2 * Math.PI); ctx.fill(); }
     ctx.globalAlpha = 1;

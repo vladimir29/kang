@@ -1,19 +1,21 @@
 """Scoate traseele formei `kang-graduation` din desenele din `shapes/sursa/`.
 
 Rezultatul e `shapes/kang-graduation-trasee.json`: `middle` = traseele primelor linii
-(`graduation-intermediar.png`, bustul cu cap, urechi, ochi, bot, jacheta si maini), `owl` =
-restul desenului (coada, picioarele si pantofii, din `graduation.png`), `dots` = petele pline
-(pupilele si nasul), `stroke` = grosimea liniei; totul in coordonatele formei (0..100).
-Liniile ies curate: scheletul desenului, fara cioturi, netezit; harta le deseneaza cu capete
-rotunde. Ce tine de primele linii se hotaraste dupa desenul primelor linii.
+(corpul de sub jacheta: coada, picioarele si adidasii, taiate din `graduation.png` dupa
+regiune), `owl` = restul desenului (capul, jacheta, mainile), `dots` = petele pline
+(pupilele, nasul, nasturii mici), `stroke` = grosimea de referinta a conturului si
+`widths` = grosimea fiecarui traseu, in aceeasi ordine ca traseele. Totul e in
+coordonatele formei (0..100), cu y in jos.
 
-Desenele sunt negru pe alb, 1600x1600. Detaliile subtiri (nasturi, gaici, nervuri, sireturi)
-ies la scara hartii ca un zgomot de fire, asa ca desenul final se curata: pastram liniile
-groase, ovalele ochilor, urechile interioare, botul si gura. Pupilele si nasul sunt pline in
-desenul final, asa ca le scoatem din schelet si le punem ca `dots` (cercuri pline).
+Desenele sunt negru pe alb, 1600x1600. Nu mai curatam liniile: toate detaliile (nasturi,
+gaici, nervuri, sireturi, cusaturi) raman in trasee, cu grosimea lor reala; harta le
+deseneaza mai subtiri decat conturul, ca sa se citeasca. `middle` se taie din desenul
+final dupa regiune, nu prin filtrarea componentelor: aproape tot desenul e o singura
+componenta. Petele pline mici (pupilele, nasul, nasturii) se scot din linii si se pun in
+`dots`, ca sa nu iasa ca niste noduri.
 
 Unealta de dezvoltare: cere numpy si scipy, pe care mediul serverului nu le are. Din `server/`:
-    python tools/make_traces_graduation.py [previzualizare.png]   (un Python cu Pillow, numpy, scipy)
+    python tools/make_traces_graduation.py [previzualizare.png]
     python tools/make_traces_graduation.py --out alt.json --intermediar alt.png previz.png
 """
 
@@ -30,8 +32,10 @@ HERE = Path(__file__).resolve().parent.parent
 SHAPES = HERE / "shapes"
 SRC = SHAPES / "sursa"
 K = 16  # pixeli pe unitate (desenele sunt 1600x1600, forma e 0..100)
-STROKE = 23  # grosimea masurata a liniei, in pixeli
+STROKE = 23  # grosimea de referinta a conturului, in pixeli
 N8 = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)]
+MIN_W, MAX_W = 0.30, 1.60  # grosimea unui traseu, in unitati
+DOT_MAX, DOT_ROUND = 1.60, 0.65  # sub atatea unitati si aproape rotund = pata plina
 
 
 def neighbours(img):
@@ -150,30 +154,47 @@ def disk(r):
     return x * x + y * y <= r * r
 
 
-def clean_lines(source, lab):
-    """Liniile groase ale desenului final, cu fata si gura puse la loc.
+def middle_mask(source):
+    """Primele linii: corpul de sub jacheta (coada, picioarele, adidasii).
 
-    Deschiderea morfologica scoate detaliile subtiri (nasturi, gaici, nervuri, sireturi), care
-    la scara hartii ar iesi ca un zgomot de fire. Readaugam componentele subtiri ale fetei care
-    trebuie sa se citeasca (urechile interioare, ovalele ochilor, botul) si gura. Pupilele, nasul
-    si filtrumul raman afara: pupilele si nasul se deseneaza ca `dots`, iar filtrumul e prea
-    subtire ca sa se vada.
+    Coada se ia ca o banda in jurul liniei ei, dar numai liniile groase, ca sa nu intre
+    si nervurile jachetei. Cusaturile jachetei de langa baza cozii se taie. Restul vine
+    din tot ce e sub tiv (y >= 63), fara maini (care se vad peste corp in desen).
     """
-    yy = np.mgrid[:source.shape[0], :source.shape[1]][0]
-    opened = ndi.binary_opening(source, structure=disk(6))
-    face_ids = [2, 3, 4, 5, 8]  # urechi interioare, ovalele ochilor, bot
-    detail_ids = [6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18]  # pupile + detalii haine
-    nose = (lab == 9) & (yy < int(32.66 * K))  # nas + filtrum; gura ramane
-    mouth = (lab == 9) & ~nose
-    mask = opened | np.isin(lab, face_ids) | mouth
-    mask &= ~np.isin(lab, detail_ids)
-    mask &= ~nose
-    # cioturile mici ramase din detalii
-    lab2, n2 = ndi.label(mask)
-    sizes = ndi.sum(mask, lab2, range(1, n2 + 1))
-    keep = np.zeros(n2 + 1, bool)
-    keep[1:] = sizes >= 400
-    return keep[lab2]
+    yy, xx = np.mgrid[:source.shape[0], :source.shape[1]]
+    x, y = xx / K, yy / K
+    thick = ndi.binary_opening(source, structure=disk(6))
+    tail = [(58.5, 49.0), (63.5, 54.5), (68.5, 60.5), (73.5, 67.0),
+            (78.5, 74.0), (84.0, 80.0), (89.5, 84.5), (94.0, 87.0)]
+    pil = Image.fromarray(np.zeros_like(source, np.uint8))
+    ImageDraw.Draw(pil).line([(px * K, py * K) for px, py in tail], fill=255, width=3)
+    band = ndi.distance_transform_edt(~(np.asarray(pil) > 0)) <= 3.5 * K
+    seam = (x < 54.0) & (y > 38.0) & (y < 49.5)  # cusaturile jachetei de langa coada
+    tail_mask = band & thick & ~seam & (y >= 54.0)  # fara varful subtire de sub jacheta
+    hands = ((x >= 16.5) & (x <= 31.5) & (y >= 54.5) & (y <= 68.5)) | \
+            ((x >= 27.5) & (x <= 38.5) & (y >= 54.5) & (y <= 68.5))
+    hem = (x >= 27.0) & (x <= 52.0) & (y >= 61.5) & (y <= 67.5)
+    lower = source & (y >= 63.0) & ~hands & ~hem
+    mask = tail_mask | lower
+    lab, n = ndi.label(mask)  # scoatem firele de praf ramase
+    sizes = ndi.sum(mask, lab, range(1, n + 1))
+    keep = np.zeros(n + 1, bool)
+    keep[1:] = sizes >= 100
+    return keep[lab]
+
+
+def small_dots(lab, n):
+    """Nasturii mici si rotunzi: ii scoatem din linii si ii desenam ca pete pline."""
+    dots, mask = [], np.zeros(lab.shape, bool)
+    for i in range(2, n + 1):
+        m = lab == i
+        ys, xs = np.where(m)
+        w, h = (xs.max() - xs.min() + 1) / K, (ys.max() - ys.min() + 1) / K
+        if max(w, h) <= DOT_MAX and min(w, h) / max(w, h) >= DOT_ROUND:
+            cy, cx = ndi.center_of_mass(m)
+            dots.append([round(cx / K, 2), round(cy / K, 2), round(0.5 * max(w, h), 2)])
+            mask |= m
+    return dots, mask
 
 
 def plen(q):
@@ -185,26 +206,38 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Traseele formei kang-graduation.")
     ap.add_argument("preview", nargs="?", default="trasee-graduation-previzualizare.png")
     ap.add_argument("--out", default=str(SHAPES / "kang-graduation-trasee.json"))
-    ap.add_argument("--intermediar", default=str(SRC / "graduation-intermediar.png"))
+    ap.add_argument("--intermediar", default=str(SRC / "graduation-intermediar.png"),
+                    help="unde se scrie desenul primelor linii (masca generata)")
     ap.add_argument("--min-owl", type=float, default=0.0,
                     help="scoate bucatile 'owl' mai scurte de atatea unitati")
     args = ap.parse_args()
 
     source = np.asarray(Image.open(SRC / "graduation.png").convert("L")) < 128
-    mid = np.asarray(Image.open(args.intermediar).convert("L")) < 128
     lab, n = ndi.label(source)
-    final = clean_lines(source, lab)
+    yy = np.mgrid[:source.shape[0], :source.shape[1]][0]
+    edt = ndi.distance_transform_edt(source)
 
-    # Petele desenate de harta (cercuri pline). Cate un cerc mare pentru fiecare pupila (ovalele
-    # ochilor raman goale in primele linii, apoi ochii se umplu) si unul pentru nas. Nasturii
-    # sunt prea mici la scara hartii, ii lasam afara.
-    dots = [
+    # Petele pline: pupilele (ovalele ochilor raman goale in primele linii, apoi ochii se
+    # umplu), nasul si nasturii mici. Nasturii ies din componentele mici si rotunde.
+    face_dots = [
         [37.34, 24.92, 2.4],   # pupila dreapta
         [22.97, 24.74, 2.4],   # pupila stanga
         [29.53, 29.60, 1.9],   # nasul
     ]
+    button_dots, button_mask = small_dots(lab, n)
+    dots = face_dots + button_dots
 
-    skel = thin(final)
+    # Liniile: tot desenul, fara petele pline. Nasul si filtrumul se scot din componenta
+    # fetei, dar gura ramane.
+    nose = (lab == 9) & (yy < int(32.66 * K))
+    lines = source & ~np.isin(lab, [6, 7]) & ~nose & ~button_mask
+
+    mid = middle_mask(source)
+    only = np.full(source.shape, 255, np.uint8)
+    only[mid] = 0
+    Image.fromarray(only).save(args.intermediar)
+
+    skel = thin(lines)
     p = neighbours(skel.astype(np.uint8))
     crossings = sum((p[i] == 0) & (p[(i + 1) % 8] == 1) for i in range(8))
     junction = ndi.binary_dilation(skel & (crossings >= 3), structure=np.ones((3, 3))) & skel
@@ -230,16 +263,19 @@ def main() -> None:
                 continue  # ciot: un capat liber, scurt
             if ends[0] == 0 and ends[1] == 0 and length < STROKE:
                 continue  # fir de praf
+        # Grosimea traseului: a 70-a percentila a diametrului local (2 * distanta la alb).
+        w = float(np.percentile([2 * edt[y, x] for y, x in pix], 70)) / K
+        w = round(max(MIN_W, min(MAX_W, w)), 2)
         pts = [(x, y) for y, x in pix]
         if not closed and ends[0]:
             pts.insert(0, jcent[ends[0]][::-1])
         if not closed and ends[1]:
             pts.append(jcent[ends[1]][::-1])
         first = [bool(mid[min(int(round(y)), mid.shape[0] - 1), min(int(round(x)), mid.shape[1] - 1)]) for x, y in pts]
-        paths.append((pts, first))
+        paths.append((pts, first, w))
 
-    out = {"middle": [], "owl": []}
-    for pts, first in paths:
+    out = {"middle": [], "owl": [], "widths": {"middle": [], "owl": []}}
+    for pts, first, w in paths:
         # bucati scurte de alta culoare (la noduri) trec la vecinul lor
         runs, start = [], 0
         for j in range(1, len(pts) + 1):
@@ -258,13 +294,18 @@ def main() -> None:
                     changed = True
                     break
         for a, b, is_first in runs:
-            seg = smooth(pts[max(0, a - 1):b + 1] if a else pts[a:b + 1])
+            raw = pts[max(0, a - 1):b + 1] if a else pts[a:b + 1]
+            seg = smooth(raw, max(1, min(12, len(raw) // 10)))
             seg = simplify(seg, 1.0) / K
             if len(seg) >= 2:
-                out["middle" if is_first else "owl"].append([[round(float(x), 2), round(float(y), 2)] for x, y in seg])
+                key = "middle" if is_first else "owl"
+                out[key].append([[round(float(x), 2), round(float(y), 2)] for x, y in seg])
+                out["widths"][key].append(w)
 
     if args.min_owl > 0:
-        out["owl"] = [q for q in out["owl"] if plen(q) >= args.min_owl]
+        pairs = [(q, w) for q, w in zip(out["owl"], out["widths"]["owl"]) if plen(q) >= args.min_owl]
+        out["owl"] = [q for q, _ in pairs]
+        out["widths"]["owl"] = [w for _, w in pairs]
     out["dots"] = dots
     out["stroke"] = round(STROKE / K, 2)
     path = Path(args.out)
@@ -272,7 +313,8 @@ def main() -> None:
     length = lambda ps: sum(plen(q) for q in ps)
     print(f"middle: {len(out['middle'])} trasee, {length(out['middle']):.0f} unitati; "
           f"owl: {len(out['owl'])} trasee, {length(out['owl']):.0f} unitati; "
-          f"{len(dots)} pete; {path.stat().st_size} octeti")
+          f"{len(dots)} pete; grosimi {min(out['widths']['middle'] + out['widths']['owl']):.2f}.."
+          f"{max(out['widths']['middle'] + out['widths']['owl']):.2f}; {path.stat().st_size} octeti")
 
     # previzualizare: primele linii singure, apoi tot desenul (restul cu alta culoare, doar aici)
     S = 1100
@@ -280,15 +322,15 @@ def main() -> None:
     draw = ImageDraw.Draw(img)
     shape_path = SHAPES / "kang-graduation.json"
     points = json.loads(shape_path.read_text(encoding="utf-8")).get("points", {}) if shape_path.exists() else {}
-    w = max(1, int(out["stroke"] * S / 100))
     for col, sets in enumerate(((("middle", (255, 255, 255)),), (("owl", (255, 120, 220)), ("middle", (255, 255, 255))))):
         ox = col * (S + 10)
         for key, rgb in sets:
-            for q in out[key]:
+            for q, w in zip(out[key], out["widths"][key]):
+                lw = max(1, int(round(w * S / 100)))
                 xy = [(ox + x * S / 100, y * S / 100) for x, y in q]
-                draw.line(xy, fill=rgb, width=w, joint="curve")
+                draw.line(xy, fill=rgb, width=lw, joint="curve")
                 for x, y in (xy[0], xy[-1]):
-                    draw.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=rgb)
+                    draw.ellipse((x - lw / 2, y - lw / 2, x + lw / 2, y + lw / 2), fill=rgb)
         if col:
             for x, y, r in dots:
                 draw.ellipse((ox + (x - r) * S / 100, (y - r) * S / 100, ox + (x + r) * S / 100, (y + r) * S / 100), fill=(255, 120, 220))

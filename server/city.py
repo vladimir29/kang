@@ -380,6 +380,8 @@ def _reveal_payload(at_ms: int, final_at: int | None = None) -> dict:
             {
                 "corners": SHAPE.image_corners,
                 "stroke": SHAPE.traces["stroke"],
+                # grosimea fiecărui traseu, în aceeași ordine; formele vechi n-au `widths` și rămân pe `stroke`
+                **({"widths": SHAPE.traces["widths"]} if "widths" in SHAPE.traces else {}),
                 "middle": SHAPE.traces["middle"],
                 **({"owl": SHAPE.traces["owl"], "dots": SHAPE.traces["dots"]}
                    if final_at is not None or not SHAPE.two_step else {}),
