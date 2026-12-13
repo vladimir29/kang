@@ -96,6 +96,16 @@ Neîncercat încă: nimic din toate astea pe un telefon adevărat și nicio film
 - **Bonusul**: când fiecare membru al grupului a făcut misiunea, serverul dă bonusul o singură dată fiecăruia și marchează grupul `complete`. Un grup are nevoie de cel puțin 2 membri; un om poate fi într-un singur grup deschis pentru o misiune, ca bonusul să nu se poată lua de mai multe ori.
 - **În aplicație**: `app/src/app/(fan)/friends.tsx` (cod, QR, cereri, clasament, grupuri), `app/src/app/friend-scan.tsx` (scanare cameră sau poză), `app/src/app/group-new.tsx` (creare), `app/src/app/group/[id].tsx` (membri, progres, cod, invitații). Pagina misiunii arată grupul tău sau butonul de creare, iar ecranul de scanare anunță bonusul primit.
 
+## Partea socială: de ce o construim
+
+- **Recompensa vizibilă**: cine termină misiunile primește un skin special pentru cangur, desenat ca în grafica reveal-ului (hanorac, adidași, atitudinea din desen). Nu e doar un cadou: skin-ul se vede în profil, în clasament și în feed, deci arată și celorlalți că omul a fost acolo.
+- **Comentariile ca loc sigur de exprimare**: o parte din comentarii pot fi anonime. Pentru mulți, e mai ușor să spună ce simt fără nume — despre singurătate, presiune, bucurie sau despre o melodie care i-a atins. Feed-ul devine astfel și un loc de descărcare emoțională, nu doar o vitrină.
+- **Feed-ul apropie fanii de artist și între ei**: oamenii se regăsesc în aceleași lucrări și în aceleași comentarii, iar opera artistului devine subiectul comun. Legătura se face prin munca lui — exact ce își dorește un artist: ca opera lui să adune oamenii la un loc.
+- **Momentul live**: la reveal sunt spectatori în sală. Le putem oferi un vlog despre cum a fost închis dealul (culisele, efortul, echipa) și o sesiune scurtă de întrebări și răspunsuri. Conținutul îi ține aproape și după momentul principal.
+- **Retenția**: componenta socială nu e un adaos. Ea face aplicația un loc în care revii: vezi ce au mai postat prietenii, ce a răspuns artistul, ce s-a schimbat în feed. Cu cât legăturile dintre oameni sunt mai puternice, cu atât rămân mai mult în aplicație.
+
+Direcția pe scurt: fiecare misiune terminată lasă o urmă vizibilă (skin), fiecare sentiment poate fi spus în siguranță (comentariu anonim), iar fiecare lucrare a artistului devine un motiv de întâlnire — în aplicație și la eveniment.
+
 ## Ce face cangurul (avatarul și magazinul)
 
 - **Cangurul fiecăruia** e desenul 2D al lui Daniel (`server/shapes/sursa/cangur.png`), cu liniile lui originale: `app/scripts/trace_kangaroo.py` le scoate din poză și le împarte pe straturi (`app/src/constants/kangaroo-paths.ts`), iar `app/src/lib/kangaroo-svg.ts` pune peste ele ce se schimbă: culoarea blănii, expresia, hainele, adidașii, un accesoriu, ochelarii și pălăria. Componenta `app/src/components/kangaroo.tsx` îl arată cu `react-native-svg`. La intrare alegi una dintre cele patru blănițe gratuite.
