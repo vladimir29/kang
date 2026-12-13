@@ -151,8 +151,9 @@ export type MissionCategory = 'story' | 'city' | 'festival' | 'partner' | 'app';
 export type MissionExtra =
   | { lit: number; total: number }
   | {
-      clip_id: string;
-      clip_url: string;
+      /** null la misiunile demo: clipul nu există încă, doar comentariul. */
+      clip_id: string | null;
+      clip_url: string | null;
       comment_text: string;
       comment_author: string;
       expires_at: string | null;
