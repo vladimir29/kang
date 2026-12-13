@@ -69,26 +69,34 @@ export default function Missions() {
           }}
         />
       }>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <View style={{ flex: 1 }}>
-          <Row style={{ gap: 6 }}>
-            <KangarooAvatar
-              config={user.avatar_config}
-              imageUrl={user.avatar_image_url}
-              size={24}
-              label={user.name}
-            />
-            <Body style={{ color: C.muted }}>
-              {t('hello')}, {user.name}
-            </Body>
-          </Row>
-          <Title>{t('tabMissions')}</Title>
-        </View>
-        <View style={{ alignItems: 'flex-end' }}>
+      <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('profile')}
+          onPress={() => router.push('/profile')}
+          hitSlop={8}
+          style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.7 }]}>
+          <KangarooAvatar
+            config={user.avatar_config}
+            imageUrl={user.avatar_image_url}
+            size={30}
+            label={user.name}
+          />
+        </Pressable>
+        <View style={{ flex: 1, alignItems: 'center' }}>
           <Text style={{ color: C.accent, fontSize: 30, fontWeight: '900' }}>{user.points}</Text>
           <Body style={{ color: C.muted, fontSize: 13 }}>{t('points')}</Body>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('shop')}
+          onPress={() => router.push('/shop')}
+          hitSlop={8}
+          style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.7 }]}>
+          <Ionicons name="bag-handle-outline" size={24} color={C.accent} />
+        </Pressable>
       </Row>
+      <Title>{t('tabMissions')}</Title>
 
       <Button title={t('scanCode')} onPress={() => router.push('/scan')} />
 
@@ -213,6 +221,17 @@ export default function Missions() {
 }
 
 const styles = StyleSheet.create({
+  // butoanele rotunde din capul ecranului: profil în stânga, magazin în dreapta
+  iconButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: C.cardHi,
+    borderWidth: 1,
+    borderColor: C.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   card: {
     backgroundColor: C.card,
     borderRadius: R.md,

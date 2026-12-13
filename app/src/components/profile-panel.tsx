@@ -39,14 +39,7 @@ export function ProfilePanel() {
         </Row>
       </Card>
 
-      <Row>
-        <View style={{ flex: 1 }}>
-          <Button kind="secondary" title={t('customizeAvatar')} onPress={() => router.push('/avatar')} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button kind="secondary" title={t('shop')} onPress={() => router.push('/shop')} />
-        </View>
-      </Row>
+      <Button kind="secondary" title={t('customizeAvatar')} onPress={() => router.push('/avatar')} />
 
       <Card>
         <Label>{t('language')}</Label>
