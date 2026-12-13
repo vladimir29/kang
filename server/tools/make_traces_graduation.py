@@ -244,12 +244,12 @@ def middle_mask(source):
     belly_lines = (
         [(35.0, 44.0), (35.8, 42.5), (36.8, 41.8), (37.3, 41.5)],  # arcada stanga
         [(38.3, 41.3), (39.5, 41.6), (40.6, 42.2), (41.5, 43.3)],  # arcada dreapta
-        [(34.9, 44.0), (34.6, 45.0), (34.4, 46.5), (34.5, 48.0),
+        [(34.8, 43.8), (34.6, 45.0), (34.4, 46.5), (34.5, 48.0),
          (34.6, 49.5), (34.8, 50.5), (34.6, 51.5)],                # marginea stanga
-        [(41.5, 43.5), (42.0, 45.0), (42.5, 46.5), (42.8, 48.0),
+        [(41.4, 43.2), (42.0, 45.0), (42.5, 46.5), (42.8, 48.0),
          (42.8, 49.5), (42.7, 51.0), (42.4, 52.0), (42.0, 53.0),
          (41.5, 54.0), (41.0, 55.0), (40.5, 56.0), (39.8, 57.0),
-         (39.0, 57.8)],                                            # marginea dreapta
+         (38.5, 58.6)],                                            # marginea dreapta
         [(35.7, 50.1), (36.5, 50.0), (37.1, 50.0)],                # linia pungii, sus
         [(35.5, 51.6), (36.4, 51.5), (37.2, 51.4)],                # linia pungii, jos
     )
@@ -258,8 +258,8 @@ def middle_mask(source):
         belly |= band_mask(source.shape, line, 1.1)
     belly &= source
     belly &= ~((x >= 30.5) & (x <= 33.8) & (y >= 45.5) & (y <= 50.5))  # litera U
-    belly &= ~((x >= 43.0) & (x <= 44.5) & (y >= 44.5) & (y <= 48.0))  # gheara mica
-    belly &= ~((x >= 43.0) & (y >= 51.5) & (y <= 54.0))  # catarama jachetei
+    belly &= ~((x >= 43.0) & (y >= 44.6) & (y <= 48.4))  # gheara mica
+    belly &= ~((x >= 43.2) & (y >= 51.0) & (y <= 55.5))  # catarama si clapa jachetei
 
     # Pulpele: liniile picioarelor urca pana sub tiv, dar ghearele mari raman afara.
     hands_tight = poly_mask(source.shape, [(26.5, 57.5), (32.5, 57.5), (33.8, 60.5),
