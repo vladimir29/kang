@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -158,7 +159,15 @@ export default function MissionDetail() {
               <Card>
                 <Label>{t('shareYourClip')}</Label>
                 <View style={styles.clipBox}>
-                  <ServerPage url={`${serverUrl}/clip/${share.clip_id}`} />
+                  {share.clip_id ? (
+                    <ServerPage url={`${serverUrl}/clip/${share.clip_id}`} />
+                  ) : (
+                    // misiunile demo n-au clip: locul rămâne gol, dar prietenos
+                    <View style={styles.clipEmpty}>
+                      <Ionicons name="play-circle-outline" size={48} color={C.muted} />
+                      <Text style={styles.clipEmptyText}>{t('shareClipSoon')}</Text>
+                    </View>
+                  )}
                 </View>
                 {shareLeft ? (
                   <Body style={{ color: C.accent2, fontWeight: '700' }}>{shareLeft.text}</Body>
@@ -380,6 +389,8 @@ const styles = StyleSheet.create({
   preview: { width: '100%', height: 220, borderRadius: R.sm, backgroundColor: C.bg },
   // clipul misiunii de postare: 9:16, fără derulare înăuntru
   clipBox: { height: 400, borderRadius: R.md, overflow: 'hidden', backgroundColor: '#000' },
+  clipEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: S.sm, paddingHorizontal: S.lg },
+  clipEmptyText: { color: C.muted, fontSize: 15, textAlign: 'center' },
   comment: {
     backgroundColor: C.bg,
     borderRadius: R.sm,

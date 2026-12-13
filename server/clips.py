@@ -123,12 +123,23 @@ def _mission_config(mission) -> dict:
 
 
 def _share_extra(conn, mission) -> dict | None:
-    """Clipul și comentariul care au născut misiunea, ca fanul să le vadă înainte să posteze."""
+    """Clipul și comentariul care au născut misiunea, ca fanul să le vadă înainte să posteze.
+
+    Misiunile demo n-au clip: au doar comentariul în `config`, iar spațiul clipului rămâne gol în aplicație.
+    """
     cfg = _mission_config(mission)
     clip = conn.execute("SELECT id, path, comment_id FROM clips WHERE id = ?",
                         (str(cfg.get("clip_id", "")),)).fetchone()
     if clip is None:
-        return None
+        if not cfg.get("comment_text"):
+            return None
+        return {
+            "clip_id": None,
+            "clip_url": None,
+            "comment_text": cfg["comment_text"],
+            "comment_author": cfg.get("comment_author", ""),
+            "expires_at": mission["ends_at"],
+        }
     comment = conn.execute("SELECT author, text FROM comments WHERE id = ?", (clip["comment_id"],)).fetchone()
     return {
         "clip_id": clip["id"],
@@ -141,8 +152,15 @@ def _share_extra(conn, mission) -> dict | None:
 
 @mission_type("share_clip", proof="confirm", extra=_share_extra)
 def verify_share_clip(mission: dict, proof: dict, ctx: Context) -> dict:
-    """Dovada e doar „am postat”: clipul există, e aprobat și e al omului care răspunde."""
+    """Dovada e doar „am postat”: clipul există, e aprobat și e al omului care răspunde.
+
+    Misiunile demo n-au clip: omul confirmă, iar dovada rămâne marcată ca neverificată, ca la orice „confirm”.
+    """
     cfg = _mission_config(mission)
+    if cfg.get("demo") and not cfg.get("clip_id"):
+        if proof.get("confirm") is not True:
+            raise MissionError("confirm_required", 400)
+        return {"demo": True, "confirmed": True, "unverified": True}
     clip = ctx.conn.execute("SELECT id, comment_id, approved FROM clips WHERE id = ?",
                             (str(cfg.get("clip_id", "")),)).fetchone()
     if clip is None or clip["approved"] != 1:
