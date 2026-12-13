@@ -269,19 +269,19 @@ def stand(mission_id: str):
 @app.get("/city", response_class=HTMLResponse)
 def city_big(lang: str = "ro"):
     """Harta pentru ecranul din sală."""
-    return city_map_page("big", lang)
+    return HTMLResponse(city_map_page("big", lang), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/city/map", response_class=HTMLResponse)
 def city_map(mode: str = "embed", lang: str = "ro", user_id: str | None = None):
     """Harta pusă în aplicație; cu `user_id`, punctul omului e marcat."""
-    return city_map_page(mode, lang, user_id)
+    return HTMLResponse(city_map_page(mode, lang, user_id), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/city/control", response_class=HTMLResponse)
 def city_control():
     """Pagina echipei. Pagina în sine nu conține nimic secret: comenzile cer cheia, trimisă în antet."""
-    return city_control_page()
+    return HTMLResponse(city_control_page(), headers={"Cache-Control": "no-store"})
 
 
 # ---------- Cangurul 3D ----------
