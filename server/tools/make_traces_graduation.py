@@ -196,28 +196,91 @@ def eye_fill(lab, idx):
     return scale(hull(list(zip(xs, ys)))), [scale(h) for h in holes]
 
 
-def middle_mask(source):
-    """Primele linii: corpul de sub jacheta (coada, picioarele, adidasii).
+def band_mask(shape, polyline, radius):
+    """Banda de jur-imprejurul unei linii, in coordonatele formei."""
+    pil = Image.fromarray(np.zeros(shape, np.uint8))
+    ImageDraw.Draw(pil).line([(px * K, py * K) for px, py in polyline], fill=255, width=3)
+    return ndi.distance_transform_edt(~(np.asarray(pil) > 0)) <= radius * K
 
-    Coada se ia ca o banda in jurul liniei ei, dar numai liniile groase, ca sa nu intre
-    si nervurile jachetei. Cusaturile jachetei de langa baza cozii se taie. Restul vine
-    din tot ce e sub tiv (y >= 63), fara maini (care se vad peste corp in desen).
+
+def poly_mask(shape, points):
+    """Interiorul unui poligon, in coordonatele formei."""
+    pil = Image.fromarray(np.zeros(shape, np.uint8))
+    ImageDraw.Draw(pil).polygon([(px * K, py * K) for px, py in points], fill=255)
+    return np.asarray(pil) > 0
+
+
+def middle_mask(source):
+    """Primele linii: corpul de sub jacheta (burta, spatele, coada, pulpele, adidasii).
+
+    Burta, spatele si pulpele sunt benzi subtiri in jurul liniilor din desen. Coada se ia
+    ca o banda in jurul liniei ei, dar numai liniile groase, ca sa nu intre si nervurile
+    jachetei. Cusaturile jachetei de langa baza cozii se taie. La burta raman afara litera
+    U, gheara mica si catarama; la pulpe, ghearele care se vad peste picioare. Restul
+    picioarelor si adidasii vin din tot ce e sub tiv (y >= 63).
     """
     yy, xx = np.mgrid[:source.shape[0], :source.shape[1]]
     x, y = xx / K, yy / K
     thick = ndi.binary_opening(source, structure=disk(6))
     tail = [(58.5, 49.0), (63.5, 54.5), (68.5, 60.5), (73.5, 67.0),
             (78.5, 74.0), (84.0, 80.0), (89.5, 84.5), (94.0, 87.0)]
-    pil = Image.fromarray(np.zeros_like(source, np.uint8))
-    ImageDraw.Draw(pil).line([(px * K, py * K) for px, py in tail], fill=255, width=3)
-    band = ndi.distance_transform_edt(~(np.asarray(pil) > 0)) <= 3.5 * K
+    band = band_mask(source.shape, tail, 3.5)
     seam = (x < 54.0) & (y > 38.0) & (y < 49.5)  # cusaturile jachetei de langa coada
     tail_mask = band & thick & ~seam & (y >= 54.0)  # fara varful subtire de sub jacheta
     hands = ((x >= 16.5) & (x <= 31.5) & (y >= 54.5) & (y <= 68.5)) | \
             ((x >= 27.5) & (x <= 38.5) & (y >= 54.5) & (y <= 68.5))
     hem = (x >= 27.0) & (x <= 52.0) & (y >= 61.5) & (y <= 67.5)
     lower = source & (y >= 63.0) & ~hands & ~hem
-    mask = tail_mask | lower
+
+    # Spatele: linia groasa care urca de la baza cozii pana la gluga.
+    back = [(55.5, 38.0), (56.4, 39.0), (58.0, 40.0), (59.2, 41.0), (60.2, 42.0),
+            (61.2, 43.0), (62.0, 44.0), (62.8, 45.0), (63.5, 46.0), (64.1, 47.0),
+            (64.8, 48.0), (65.3, 49.0), (65.8, 50.0), (66.2, 51.0), (66.7, 52.0),
+            (67.1, 53.0), (67.5, 54.0)]
+    back_mask = band_mask(source.shape, back, 2.2) & thick
+
+    # Burta: conturul subtire dintre jacheta deschisa si spate, luat ca benzi subtiri
+    # in jurul liniei. Fara litera U, fara gheara mica si fara catarama jachetei.
+    belly_lines = (
+        [(35.0, 44.0), (35.8, 42.5), (36.8, 41.8), (37.3, 41.5)],  # arcada stanga
+        [(38.3, 41.3), (39.5, 41.6), (40.6, 42.2), (41.5, 43.3)],  # arcada dreapta
+        [(34.9, 44.0), (34.6, 45.0), (34.4, 46.5), (34.5, 48.0),
+         (34.6, 49.5), (34.8, 50.5), (34.6, 51.5)],                # marginea stanga
+        [(41.5, 43.5), (42.0, 45.0), (42.5, 46.5), (42.8, 48.0),
+         (42.8, 49.5), (42.7, 51.0), (42.4, 52.0), (42.0, 53.0),
+         (41.5, 54.0), (41.0, 55.0), (40.5, 56.0), (39.8, 57.0),
+         (39.0, 57.8)],                                            # marginea dreapta
+        [(35.7, 50.1), (36.5, 50.0), (37.1, 50.0)],                # linia pungii, sus
+        [(35.5, 51.6), (36.4, 51.5), (37.2, 51.4)],                # linia pungii, jos
+    )
+    belly = np.zeros_like(source, bool)
+    for line in belly_lines:
+        belly |= band_mask(source.shape, line, 1.1)
+    belly &= source
+    belly &= ~((x >= 30.5) & (x <= 33.8) & (y >= 45.5) & (y <= 50.5))  # litera U
+    belly &= ~((x >= 43.0) & (x <= 44.5) & (y >= 44.5) & (y <= 48.0))  # gheara mica
+    belly &= ~((x >= 43.0) & (y >= 51.5) & (y <= 54.0))  # catarama jachetei
+
+    # Pulpele: liniile picioarelor urca pana sub tiv, dar ghearele mari raman afara.
+    hands_tight = poly_mask(source.shape, [(26.5, 57.5), (32.5, 57.5), (33.8, 60.5),
+                                           (33.5, 62.5), (33.5, 65.0), (32.0, 66.0),
+                                           (30.0, 65.0), (28.0, 63.0), (26.0, 60.0)]) | \
+                  poly_mask(source.shape, [(33.0, 57.5), (38.5, 57.5), (40.5, 60.0),
+                                           (40.0, 61.5), (39.5, 62.5), (39.5, 65.0),
+                                           (38.0, 66.0), (36.0, 65.0), (34.5, 62.0)])
+    hem_tight = poly_mask(source.shape, [(25.5, 57.0), (30.0, 57.5), (35.0, 59.0),
+                                         (40.0, 60.5), (42.5, 61.5), (42.5, 63.0),
+                                         (38.0, 61.5), (33.0, 60.0), (28.0, 59.0),
+                                         (25.5, 58.5)])
+    calf = np.zeros_like(source, bool)
+    for line in (
+        [(31.0, 62.0), (32.0, 66.0), (33.0, 70.0), (34.0, 74.0)],
+        [(34.5, 64.5), (36.0, 68.0), (37.5, 72.0), (38.5, 75.0)],
+    ):
+        calf |= band_mask(source.shape, line, 2.0)
+    calf &= source & ~hands_tight & ~hem_tight
+
+    mask = tail_mask | lower | back_mask | belly | calf
     lab, n = ndi.label(mask)  # scoatem firele de praf ramase
     sizes = ndi.sum(mask, lab, range(1, n + 1))
     keep = np.zeros(n + 1, bool)
