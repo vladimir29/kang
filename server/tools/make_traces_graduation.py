@@ -203,14 +203,21 @@ def band_mask(shape, polyline, radius):
     return ndi.distance_transform_edt(~(np.asarray(pil) > 0)) <= radius * K
 
 
+def poly_mask(shape, points):
+    """Interiorul unui poligon, in coordonatele formei."""
+    pil = Image.fromarray(np.zeros(shape, np.uint8))
+    ImageDraw.Draw(pil).polygon([(px * K, py * K) for px, py in points], fill=255)
+    return np.asarray(pil) > 0
+
+
 def middle_mask(source):
-    """Primele linii: corpul de sub jacheta (burta, spatele, coada, pulpele), fara adidasi.
+    """Primele linii: corpul de sub jacheta (burta, spatele, coada, pulpele, adidasii).
 
     Burta, spatele si pulpele sunt benzi subtiri in jurul liniilor din desen. Coada se ia
     ca o banda in jurul liniei ei, dar numai liniile groase, ca sa nu intre si nervurile
     jachetei. Cusaturile jachetei de langa baza cozii se taie. La burta raman afara litera
-    U, gheara mica si catarama; la pulpe, ghearele care se vad peste picioare. Pulpele se
-    opresc la gura adidasilor: sireturile, dungile si talpa raman pentru reveal-ul final.
+    U, gheara mica si catarama; la pulpe, ghearele care se vad peste picioare. Restul
+    picioarelor si adidasii vin din tot ce e sub tiv (y >= 63).
     """
     yy, xx = np.mgrid[:source.shape[0], :source.shape[1]]
     x, y = xx / K, yy / K
@@ -220,7 +227,10 @@ def middle_mask(source):
     band = band_mask(source.shape, tail, 3.5)
     seam = (x < 54.0) & (y > 38.0) & (y < 49.5)  # cusaturile jachetei de langa coada
     tail_mask = band & thick & ~seam & (y >= 54.0)  # fara varful subtire de sub jacheta
-    shoes = (x >= 23.5) & (x <= 58.5) & (y >= 70.4)  # adidasii, doar la final
+    hands = ((x >= 16.5) & (x <= 31.5) & (y >= 54.5) & (y <= 68.5)) | \
+            ((x >= 27.5) & (x <= 38.5) & (y >= 54.5) & (y <= 68.5))
+    hem = (x >= 27.0) & (x <= 52.0) & (y >= 61.5) & (y <= 67.5)
+    lower = source & (y >= 63.0) & ~hands & ~hem
 
     # Spatele: linia groasa care urca de la baza cozii pana la gluga.
     back = [(55.5, 38.0), (56.4, 39.0), (58.0, 40.0), (59.2, 41.0), (60.2, 42.0),
@@ -251,18 +261,26 @@ def middle_mask(source):
     belly &= ~((x >= 43.0) & (y >= 44.6) & (y <= 48.4))  # gheara mica
     belly &= ~((x >= 43.2) & (y >= 51.0) & (y <= 55.5))  # catarama si clapa jachetei
 
-    # Pulpele: benzi subtiri in jurul liniei picioarelor, de sub tiv pana la gura
-    # adidasilor. Ghearele care se vad peste picioare raman pentru reveal-ul final.
-    claws = ((x <= 29.8) & (y <= 64.6)) | ((x <= 40.1) & (y <= 62.5))
+    # Pulpele: liniile picioarelor urca pana sub tiv, dar ghearele mari raman afara.
+    hands_tight = poly_mask(source.shape, [(26.5, 57.5), (32.5, 57.5), (33.8, 60.5),
+                                           (33.5, 62.5), (33.5, 65.0), (32.0, 66.0),
+                                           (30.0, 65.0), (28.0, 63.0), (26.0, 60.0)]) | \
+                  poly_mask(source.shape, [(33.0, 57.5), (38.5, 57.5), (40.5, 60.0),
+                                           (40.0, 61.5), (39.5, 62.5), (39.5, 65.0),
+                                           (38.0, 66.0), (36.0, 65.0), (34.5, 62.0)])
+    hem_tight = poly_mask(source.shape, [(25.5, 57.0), (30.0, 57.5), (35.0, 59.0),
+                                         (40.0, 60.5), (42.5, 61.5), (42.5, 63.0),
+                                         (38.0, 61.5), (33.0, 60.0), (28.0, 59.0),
+                                         (25.5, 58.5)])
     calf = np.zeros_like(source, bool)
     for line in (
-        [(24.0, 62.0), (28.5, 66.0), (33.5, 70.0)],
-        [(40.5, 61.0), (41.0, 66.0), (41.5, 71.0)],
+        [(31.0, 62.0), (32.0, 66.0), (33.0, 70.0), (34.0, 74.0)],
+        [(34.5, 64.5), (36.0, 68.0), (37.5, 72.0), (38.5, 75.0)],
     ):
-        calf |= band_mask(source.shape, line, 1.3)
-    calf &= source & ~shoes & ~claws & (y >= 60.8)
+        calf |= band_mask(source.shape, line, 2.0)
+    calf &= source & ~hands_tight & ~hem_tight
 
-    mask = tail_mask | back_mask | belly | calf
+    mask = tail_mask | lower | back_mask | belly | calf
     lab, n = ndi.label(mask)  # scoatem firele de praf ramase
     sizes = ndi.sum(mask, lab, range(1, n + 1))
     keep = np.zeros(n + 1, bool)
