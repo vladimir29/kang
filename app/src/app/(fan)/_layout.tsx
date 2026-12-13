@@ -23,6 +23,7 @@ export default function FanTabs() {
         sceneStyle: { backgroundColor: C.bg },
       }}>
       <Tabs.Screen name="missions" options={{ title: t('tabMissions'), tabBarIcon: icon('flash') }} />
+      <Tabs.Screen name="feed" options={{ title: t('tabFeed'), tabBarIcon: icon('play-circle') }} />
       <Tabs.Screen name="map" options={{ title: t('tabMap'), tabBarIcon: icon('map') }} />
       <Tabs.Screen name="friends" options={{ title: t('tabFriends'), tabBarIcon: icon('people') }} />
       <Tabs.Screen name="profile" options={{ title: t('tabProfile'), tabBarIcon: icon('person-circle') }} />
